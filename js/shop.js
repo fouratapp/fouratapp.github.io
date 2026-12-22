@@ -1,0 +1,267 @@
+// فرات — المحل
+(function () {
+  const A = App, S = A.S, esc = A.esc, fmt = A.fmt, money = A.money;
+  let watchOff = null, pollT = null, ringing = null;
+  const seen = new Set(JSON.parse(sessionStorage.getItem('fourat.seen') || '[]'));
+  const remember = id => { seen.add(id); sessionStorage.setItem('fourat.seen', JSON.stringify(Array.from(seen).slice(-200))) };
+
+  async function ensureShop() {
+    if (S.role !== 'shop') A.setRole('shop');
+    if (!S.shop) S.shop = await A.api.myShop();
+    if (!S.shop) { A.go('/join-shop', true); return null }
+    if (S.shop.status !== 'active') { A.go('/pending', true); return null }
+    startWatch();
+    return S.shop;
+  }
+
+  // ───────── يرن من يجي طلب ─────────
+  function startWatch() {
+    if (watchOff) return;
+    const sid = S.shop.id;
+    watchOff = A.api.watch('orders', 'shop_id=eq.' + sid, p => {
+      const o = p.new || {};
+      if (o.status === 'pending' && !seen.has(o.id)) showRing(o.id);
+      if (A.shopRefresh) A.shopRefresh();
+    });
+    const poll = async () => {
+      if (S.role !== 'shop' || !S.shop) return;
+      try {
+        const list = await A.api.shopOrders(sid, 1);
+        const p = list.find(o => o.status === 'pending' && !seen.has(o.id));
+        if (p && !ringing) showRing(p.id, p);
+      } catch (e) { }
+    };
+    poll(); pollT = setInterval(poll, 20000);
+  }
+  A.stopShopWatch = () => { if (watchOff) watchOff(); watchOff = null; clearInterval(pollT) };
+
+  async function showRing(id, o) {
+    if (ringing) return;
+    ringing = id;
+    try { o = o && o.order_items ? o : await A.api.orderById(id) } catch (e) { ringing = null; return }
+    if (!o || o.status !== 'pending') { ringing = null; return }
+    let prep = S.shop.prep_minutes || 15, left = 45, muted = false;
+    A.Ring.start();
+    const zig = '<svg viewBox="0 0 340 14" width="100%" height="14" preserveAspectRatio="none" aria-hidden="true"><path d="' + Array.from({ length: 17 }, (_, i) => (i ? 'L' : 'M') + (i * 20) + ' 14 L' + (i * 20 + 10) + ' 0').join(' ') + ' L340 14Z" fill="#fff"/></svg>';
+    const ov = A.overlay(
+      '<div style="min-height:100%;background:#1BB5B0;padding:16px 20px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px">' +
+      '<div class="row between"><button class="icon-btn" id="mu" style="background:rgba(15,42,68,.12)" aria-label="سكّت الرنة">' + I('mute', 22, '#0F2A44') + '</button><span class="pill navy" style="height:36px;font-size:14px">' + I('bell', 16, '#1BB5B0') + 'طلب جديد</span></div>' +
+      '<div><p class="t" style="font-size:72px;line-height:1">طلب <span class="num">' + o.number + '</span></p><p style="margin:4px 0 0;font-weight:600">' + esc(o.customer_name || 'زبون') + ' · ' + A.hm(o.created_at) + '</p></div>' +
+      '<div><div class="row between small" style="font-weight:600"><span id="lt">ردّ خلال <span class="num">45</span> ثانية</span></div><div style="height:8px;border-radius:4px;background:rgba(15,42,68,.15);margin-top:6px;overflow:hidden"><div id="lb" style="height:100%;width:100%;background:#0F2A44;transition:width 1s linear"></div></div></div>' +
+      '<div style="filter:drop-shadow(0 10px 20px rgba(15,42,68,.2))"><div style="background:#fff;border-radius:20px 20px 0 0;padding:18px 18px 10px">' +
+      (o.order_items || []).map(i => '<div class="row" style="gap:12px;padding:6px 0"><span class="num" style="flex:none;width:40px;height:40px;border-radius:12px;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">' + i.qty + '</span><span class="t grow" style="font-size:22px">' + esc(i.name) + '</span></div>').join('') +
+      (o.note ? '<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#FDF6E3;font-weight:600">' + I('chat', 16, '#C2410C') + ' ' + esc(o.note) + '</div>' : '') +
+      '<div class="row between" style="margin-top:12px;padding-top:12px;border-top:2px dashed #ECE6DA"><span class="muted">حساب الأكل</span><b class="t t3">' + money(o.items_total) + '</b></div></div>' + zig + '</div>' +
+      '<div><p class="lbl">يجهز خلال</p><div class="row" style="gap:8px" id="pr">' + [10, 15, 20, 30].map(m => '<button class="chip" data-m="' + m + '" style="flex:1;justify-content:center">' + m + ' د</button>').join('') + '</div></div>' +
+      '<div style="margin-top:auto">' + A.swipeHTML('اسحب حتى تقبل').replace('class="swipe"', 'class="swipe" style="background:#0F2A44"').replace('color:var(--navy)', 'color:#fff') +
+      '<button class="link" id="no" style="display:block;margin:10px auto 0;color:#0F2A44">ما أگدر أسويه</button></div></div>');
+    const paint = () => A.$$('[data-m]', ov).forEach(b => { const on = Number(b.dataset.m) === prep; b.classList.toggle('on', on) });
+    A.$$('[data-m]', ov).forEach(b => b.onclick = () => { prep = Number(b.dataset.m); paint() }); paint();
+    // نص الشريط أبيض على كحلي
+    const sw = A.$('.swipe', ov); A.$('.lab', sw).style.color = '#fff'; A.$('.lab svg', sw) && (A.$('.lab svg', sw).style.stroke = '#fff');
+    A.$('.knob', sw).style.background = '#1BB5B0'; A.$('.knob', sw).innerHTML = LOGO(40, '#fff', '#0F2A44', '#0F2A44');
+    const t = setInterval(() => {
+      left = Math.max(0, left - 1);
+      A.$('#lt', ov).innerHTML = left ? 'ردّ خلال <span class="num">' + left + '</span> ثانية' : 'الزبون ينتظر، ردّ هسه';
+      A.$('#lb', ov).style.width = (left / 45 * 100) + '%';
+    }, 1000);
+    const done = () => { clearInterval(t); A.Ring.stop(); ov.remove(); remember(o.id); ringing = null; A.shopRefresh && A.shopRefresh() };
+    A.$('#mu', ov).onclick = () => { muted = !muted; if (muted) A.Ring.stop(); else A.Ring.start(); A.$('#mu', ov).innerHTML = I(muted ? 'sound' : 'mute', 22, '#0F2A44') };
+    A.swipe(sw, async () => { await A.api.respond(o.id, true, prep); done(); A.toast('قبلت الطلب ' + o.number + ' ✓') });
+    A.$('#no', ov).onclick = () => rejectSheet(o, () => done());
+    // إذا انلغى من الزبون أو انرد عليه من موبايل ثاني
+    const un = A.api.watch('orders', 'id=eq.' + o.id, p => { if (p.new && p.new.status !== 'pending') { un(); if (ringing === o.id) done() } });
+  }
+  function rejectSheet(o, after) {
+    const rs = ['خلص الأكل', 'مزدحمين هسه', 'مسدودين', 'سبب ثاني'];
+    A.sheet('<h2 class="t t2">ليش ما تگدر؟</h2><p class="muted">الزبون يشوف السبب</p><div class="col mt">' + rs.map(r => '<button class="btn ghost" data-r="' + esc(r) + '">' + esc(r) + '</button>').join('') + '</div>', (el, close) => {
+      A.$$('[data-r]', el).forEach(b => b.onclick = async () => { try { await A.api.respond(o.id, false, null, b.dataset.r); close(); after && after(); A.toast('رفضت الطلب') } catch (e) { A.fail(e) } });
+    });
+  }
+
+  function shopNav() { return 'shop' }
+  function header(sub, extra) {
+    const s = S.shop;
+    return '<div class="hdr-navy" style="padding-bottom:' + (extra ? '24px' : '70px') + '"><div class="watermark" style="top:-60px;left:-90px">' + LOGO(260, '#fff', '#fff', '#fff') + '</div>' +
+      '<div class="row between" style="position:relative"><div class="row">' + A.logoBox(s, 48, 14) + '<span><span class="t t3" style="display:block;color:#fff">' + esc(s.name) + '</span><span class="small muted">' + sub + '</span></span></div>' +
+      '<button id="op" class="pill" style="border:0;height:38px;padding:0 14px;font-size:14px;' + (s.is_open ? 'background:#1BB5B0;color:#0F2A44' : 'background:rgba(255,255,255,.12);color:#fff') + '">' + (s.is_open ? '● مفتوح' : '○ مسدود') + '</button></div>' + (extra || '') + '</div>';
+  }
+  function bindOpen(root) {
+    const b = A.$('#op', root); if (!b) return;
+    b.onclick = async () => {
+      const v = !S.shop.is_open;
+      if (!v && !(await A.ask('تسدّ المحل؟', 'ما توصلك طلبات لحد ما تفتحه', 'إي، سدّه'))) return;
+      try { S.shop = await A.api.updateShop(S.shop.id, { is_open: v }); A.toast(v ? 'المحل مفتوح، توصلك الطلبات' : 'سدّيت المحل'); A.render() } catch (e) { A.fail(e) }
+    };
+  }
+
+  // ───────── الطلبات ─────────
+  A.route('/s/orders', async () => {
+    if (!(await ensureShop())) return;
+    A.view('<div class="spin"></div>', 'shop');
+    const draw = async () => {
+      const list = await A.api.shopOrders(S.shop.id, 1);
+      const today = list.filter(o => A.dayLabel(o.created_at) === 'اليوم' && o.status !== 'rejected' && o.status !== 'cancelled');
+      const sales = today.reduce((a, o) => a + o.items_total, 0);
+      const g = st => list.filter(o => st.includes(o.status));
+      const card = (o, kind) => {
+        const items = (o.order_items || []).map(i => '<div class="row" style="gap:10px;padding:3px 0"><span class="num" style="flex:none;width:28px;height:28px;border-radius:9px;background:' + (kind === 'prep' ? '#1BB5B0;color:#0F2A44' : '#0F2A44;color:#fff') + ';display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span><b>' + esc(i.name) + '</b></div>').join('');
+        const leftMin = o.accepted_at ? Math.max(0, Math.round((new Date(o.accepted_at).getTime() + (o.prep_minutes || 15) * 6e4 - Date.now()) / 6e4)) : 0;
+        if (kind === 'new') return '<div class="card" style="box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)"><div class="row between"><b class="t t3">طلب <span class="num">' + o.number + '</span></b><span class="small muted">' + A.hm(o.created_at) + '</span></div><div class="mt">' + items + '</div>' + (o.note ? '<p class="small" style="background:#FDF6E3;padding:8px 10px;border-radius:10px;margin:8px 0 0">' + esc(o.note) + '</p>' : '') +
+          '<div class="row mt" style="gap:8px"><button class="btn" data-acc="' + o.id + '">اقبل الطلب</button><button class="btn ghost" data-rej="' + o.id + '" style="width:auto">ما أگدر</button></div></div>';
+        if (kind === 'prep') return '<div class="card" style="background:#0F2A44;color:#fff"><div class="row between"><b class="t t3">طلب <span class="num">' + o.number + '</span></b><span class="pill tq">باقي <span class="num">' + leftMin + '</span> د</span></div><div class="mt">' + items + '</div>' +
+          '<button class="btn tq mt" data-rdy="' + o.id + '">خلص، صار جاهز ' + I('check', 20, '#0F2A44', 2.6) + '</button>' + (o.driver_id ? '<p class="small" style="margin:8px 0 0;color:#B9CCDB">' + I('moto', 16, '#1BB5B0') + ' السائق جاي ياخذه</p>' : '<p class="small" style="margin:8px 0 0;color:#B9CCDB">ندوّر سائق…</p>') + '</div>';
+        if (kind === 'ready') return '<div class="card flat row"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><span class="grow"><b>طلب <span class="num">' + o.number + '</span> جاهز</b><br><span class="small muted">' + (o.driver_id ? 'السائق جاي ياخذه' : 'ندوّر سائق…') + '</span></span></div>';
+        return '<div class="row between" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span>طلب <span class="num">' + o.number + '</span> · ' + A.hm(o.created_at) + '</span><span class="pill ' + (o.status === 'delivered' ? 'mint' : o.status === 'picked' ? 'tq' : 'orange') + '">' + A.STATUS[o.status] + '</span></div>';
+      };
+      const sec = (title, arr, kind, color) => arr.length ? '<h2 class="t t3 mt2 row" style="gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:' + color + '"></span>' + title + ' <span class="num muted" style="font-size:15px">(' + arr.length + ')</span></h2><div class="col" style="gap:12px;margin-top:10px">' + arr.map(o => card(o, kind)).join('') + '</div>' : '';
+      const nw = g(['pending']), pr = g(['accepted']), rd = g(['ready']), done = list.filter(o => A.dayLabel(o.created_at) === 'اليوم' && ['picked', 'delivered', 'rejected', 'cancelled'].includes(o.status));
+      const root = A.$('#app .page');
+      root.innerHTML = header('الطلبات', '<div class="row mt" style="position:relative;gap:10px"><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">طلبات اليوم</span><b class="num">' + today.length + '</b></div><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">مبيعات اليوم</span><b class="num">' + fmt(sales) + '</b></div></div>') +
+        '<div class="pad">' + (!S.shop.is_open ? '<div class="card mt" style="background:#FDEEE6;color:#C2410C;box-shadow:none"><b>المحل مسدود</b> — ما توصلك طلبات. افتحه من الزر فوك.</div>' : '') +
+        sec('طلبات جديدة', nw, 'new', '#1BB5B0') + sec('تتجهّز هسه', pr, 'prep', '#0F2A44') + sec('جاهزة تنتظر السائق', rd, 'ready', '#0B7F7B') +
+        (!nw.length && !pr.length && !rd.length ? '<div class="empty">' + LOGO(80, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو طلبات هسه</p><p class="small">من يجي طلب، الموبايل يرن</p></div>' : '') +
+        (done.length ? '<h2 class="t t3 mt2">طلبات اليوم</h2><div class="card mt" style="padding:4px 16px">' + done.map(o => card(o, 'done')).join('') + '</div>' : '') + '</div>';
+      bindOpen(root);
+      A.$$('[data-acc]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.respond(b.dataset.acc, true, S.shop.prep_minutes); remember(b.dataset.acc); draw() } catch (e) { A.fail(e); b.disabled = false } });
+      A.$$('[data-rej]', root).forEach(b => b.onclick = () => rejectSheet(list.find(o => o.id === b.dataset.rej), () => { remember(b.dataset.rej); draw() }));
+      A.$$('[data-rdy]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.ready(b.dataset.rdy); A.toast('صار جاهز، السائق جاي'); draw() } catch (e) { A.fail(e); b.disabled = false } });
+    };
+    A.shopRefresh = () => { if ((location.hash || '').startsWith('#/s/orders')) draw().catch(() => { }) };
+    await draw();
+    const t = setInterval(() => draw().catch(() => { }), 30000);
+    A.onLeave(() => { clearInterval(t) });
+  });
+
+  // ───────── المنيو ─────────
+  A.route('/s/menu', async () => {
+    if (!(await ensureShop())) return;
+    A.view('<div class="spin"></div>', 'shop');
+    let { cats, prods } = await A.api.menu(S.shop.id);
+    let cat = 'all', qt = '';
+    const draw = () => {
+      const rows = prods.filter(p => (cat === 'all' || p.category_id === cat) && (!qt || p.name.includes(qt)));
+      const root = A.$('#app .page');
+      root.innerHTML = '<div class="hdr-navy" style="padding-bottom:22px"><div class="row between"><h1 class="t t1">المنيو</h1><button class="btn tq sm" id="add">' + I('plus', 18, '#0F2A44', 2.6) + 'أضف أكلة</button></div>' +
+        '<label class="field mt" style="background:rgba(255,255,255,.1);color:#fff">' + I('search', 20, '#B9CCDB') + '<input id="q" placeholder="ابحث بالمنيو" value="' + esc(qt) + '" style="color:#fff"></label></div>' +
+        '<div class="scroll-x" style="padding-top:14px">' + '<button class="chip' + (cat === 'all' ? ' on' : '') + '" data-c="all">الكل <span class="num">' + prods.length + '</span></button>' +
+        cats.map(c => '<button class="chip' + (cat === c.id ? ' on' : '') + '" data-c="' + c.id + '">' + esc(c.name) + ' <span class="num">' + prods.filter(p => p.category_id === c.id).length + '</span></button>').join('') +
+        '<button class="chip" id="cats">' + I('edit', 16) + 'الأقسام</button></div>' +
+        '<div class="pad col" style="gap:10px;margin-top:12px">' + (rows.length ? rows.map(p => '<div class="row" style="padding:10px;border-radius:20px;background:' + (p.available ? 'var(--sand2)' : '#F4F1EA') + ';' + (p.available ? '' : 'opacity:.7') + '">' +
+          '<span class="photo" style="width:60px;height:60px;border-radius:16px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 24, '#0B7F7B')) + '</span>' +
+          '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:700">' + money(p.price) + '</span>' + (p.available ? '' : '<br><span class="tiny" style="color:#C2410C">خلصانة — ما تطلع للزبون</span>') + '</span>' +
+          '<span class="col" style="gap:6px;align-items:center"><button class="sw sm' + (p.available ? ' on' : '') + '" data-av="' + p.id + '" aria-label="متوفر" aria-pressed="' + p.available + '"><i></i></button><span class="tiny">' + (p.available ? 'متوفر' : 'خلصان') + '</span></span>' +
+          '<button class="icon-btn" data-ed="' + p.id + '" aria-label="عدّل" style="background:#fff">' + I('edit', 18, '#0B7F7B') + '</button></div>').join('')
+          : '<div class="empty">' + LOGO(70, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو أكلات بعد</p><p class="small">دوس «أضف أكلة» وابدي</p></div>') + '</div>';
+      A.$('#q', root).oninput = e => { qt = e.target.value.trim(); const pos = e.target.selectionStart; draw(); const q = A.$('#q'); q.focus(); q.setSelectionRange(pos, pos) };
+      A.$$('[data-c]', root).forEach(b => b.onclick = () => { cat = b.dataset.c; draw() });
+      A.$('#cats', root).onclick = catSheet;
+      A.$('#add', root).onclick = () => editProduct(null);
+      A.$$('[data-ed]', root).forEach(b => b.onclick = () => editProduct(prods.find(p => p.id === b.dataset.ed)));
+      A.$$('[data-av]', root).forEach(b => b.onclick = async () => { const p = prods.find(x => x.id === b.dataset.av); try { await A.api.setAvailable(p.id, !p.available); p.available = !p.available; draw() } catch (e) { A.fail(e) } });
+    };
+    const reload = async () => { const m = await A.api.menu(S.shop.id); cats = m.cats; prods = m.prods; draw() };
+    function catSheet() {
+      A.sheet('<h2 class="t t2">الأقسام</h2><p class="muted small">مثل: مشويات، سندويچات، مشروبات</p><div class="col mt" id="cl">' + cats.map(c => '<div class="row"><label class="field grow" style="height:50px"><input data-cn="' + c.id + '" value="' + esc(c.name) + '"></label><button class="icon-btn" data-cd="' + c.id + '" aria-label="امسح" style="background:#FDEEE6">' + I('trash', 18, '#C2410C') + '</button></div>').join('') +
+        '<div class="row"><label class="field grow" style="height:50px">' + I('plus', 18, '#0B7F7B') + '<input id="nc" placeholder="قسم جديد"></label></div><button class="btn" id="sv">احفظ</button></div>', (el, close) => {
+          A.$$('[data-cd]', el).forEach(b => b.onclick = async () => { if (!(await A.ask('تمسح القسم؟', 'الأكلات اللي بيه تبقى بدون قسم', 'امسحه', true))) return; try { await A.api.deleteCategory(b.dataset.cd); close(); reload() } catch (e) { A.fail(e) } });
+          A.$('#sv', el).onclick = async () => {
+            try {
+              for (const i of A.$$('[data-cn]', el)) { const c = cats.find(x => x.id === i.dataset.cn); if (c && i.value.trim() && i.value.trim() !== c.name) await A.api.saveCategory({ id: c.id, name: i.value.trim(), sort: c.sort }) }
+              const n = A.$('#nc', el).value.trim(); if (n) await A.api.saveCategory({ shop_id: S.shop.id, name: n, sort: cats.length + 1 });
+              close(); reload();
+            } catch (e) { A.fail(e) }
+          };
+        });
+    }
+    function editProduct(p) {
+      const d = Object.assign({ name: '', price: '', description: '', category_id: cat !== 'all' ? cat : (cats[0] && cats[0].id) || null, image_url: null, available: true }, p || {});
+      A.sheet('<h2 class="t t2">' + (p ? 'عدّل الأكلة' : 'أكلة جديدة') + '</h2>' +
+        '<button type="button" id="im" class="photo mt" style="width:100%;height:150px;border-radius:20px;border:2px dashed #0B7F7B;flex-direction:column;font-weight:600;' + (d.image_url ? 'background-image:url(\'' + esc(d.image_url) + '\');border-style:solid' : '') + '">' + (d.image_url ? '' : I('cam', 30, '#0B7F7B') + 'صورة الأكلة') + '</button>' +
+        '<div class="col mt"><label class="field"><input id="n" placeholder="اسم الأكلة" value="' + esc(d.name) + '"></label>' +
+        '<label class="field"><input id="pr" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="' + esc(d.price) + '"><span class="muted">د.ع</span></label>' +
+        '<label class="field"><input id="ds" placeholder="وصف قصير (مو ضروري)" value="' + esc(d.description || '') + '"></label>' +
+        '<label class="field"><select id="ct"><option value="">بدون قسم</option>' + cats.map(c => '<option value="' + c.id + '"' + (c.id === d.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
+        '<button class="btn" id="sv">احفظ</button>' + (p ? '<button class="btn red" id="dl">امسح الأكلة</button>' : '') + '</div>', (el, close) => {
+          A.$('#im', el).onclick = async () => { try { const u = await A.uploadPhoto('pics', { max: 900 }); if (u) { d.image_url = u; const b = A.$('#im', el); b.style.backgroundImage = 'url("' + u + '")'; b.innerHTML = ''; b.style.borderStyle = 'solid' } } catch (e) { A.fail(e) } };
+          A.$('#sv', el).onclick = async () => {
+            const name = A.$('#n', el).value.trim(), price = Math.round(Number(A.$('#pr', el).value));
+            if (name.length < 2) return A.toast('اكتب اسم الأكلة', true);
+            if (!(price > 0)) return A.toast('اكتب السعر', true);
+            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null })); close(); A.toast('انحفظت'); reload() } catch (e) { A.fail(e) }
+          };
+          const dl = A.$('#dl', el); if (dl) dl.onclick = async () => { if (!(await A.ask('تمسح «' + d.name + '»؟', '', 'امسحها', true))) return; try { await A.api.deleteProduct(d.id); close(); reload() } catch (e) { A.fail(e) } };
+        });
+    }
+    draw();
+  });
+
+  // ───────── الحساب ─────────
+  A.route('/s/money', async () => {
+    if (!(await ensureShop())) return;
+    A.view('<div class="spin"></div>', 'shop');
+    const all = await A.api.shopMoneyOrders(S.shop.id);
+    let range = 'month';
+    const draw = () => {
+      const now = new Date(), start = range === 'day' ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : range === 'week' ? new Date(Date.now() - 7 * 864e5) : new Date(now.getFullYear(), now.getMonth(), 1);
+      const rows = all.filter(o => new Date(o.delivered_at || o.created_at) >= start);
+      const sales = rows.reduce((a, o) => a + o.items_total, 0);
+      const owe = all.filter(o => !o.commission_settled).reduce((a, o) => a + o.commission, 0);
+      const byDrv = {}; all.filter(o => !o.shop_cash_paid && o.driver_id).forEach(o => { byDrv[o.driver_id] = byDrv[o.driver_id] || { n: 0, sum: 0 }; byDrv[o.driver_id].n++; byDrv[o.driver_id].sum += o.items_total });
+      const bars = Array.from({ length: 7 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i); const s = all.filter(o => { const x = new Date(o.delivered_at || o.created_at); return x >= d && x < new Date(d.getTime() + 864e5) }).reduce((a, o) => a + o.items_total, 0); return { d, s } });
+      const mx = Math.max(1, ...bars.map(b => b.s));
+      const root = A.$('#app .page');
+      root.innerHTML = header('الحساب', '<div style="position:relative;margin-top:18px"><span class="small muted">مبيعاتك ' + ({ day: 'اليوم', week: 'هذا الأسبوع', month: 'هذا الشهر' })[range] + '</span><p class="t" style="font-size:40px;margin:2px 0 0">' + money(sales) + '</p>' +
+        '<div class="row mt" style="gap:8px">' + [['day', 'اليوم'], ['week', 'الأسبوع'], ['month', 'الشهر']].map(([k, t]) => '<button class="chip" data-r="' + k + '" style="' + (range === k ? 'background:#1BB5B0;color:#0F2A44;box-shadow:none' : 'background:rgba(255,255,255,.1);color:#fff;box-shadow:none') + '">' + t + '</button>').join('') + '</div></div>') +
+        '<div class="pad">' +
+        '<div class="card mt"><p class="lbl">آخر 7 أيام</p><div class="row" style="align-items:flex-end;gap:8px;height:110px" dir="ltr">' + bars.map(b => '<div class="grow col" style="gap:4px;align-items:center;justify-content:flex-end;height:100%"><div style="width:100%;border-radius:8px;background:' + (b.s ? '#1BB5B0' : '#ECE6DA') + ';height:' + Math.max(6, b.s / mx * 86) + 'px"></div><span class="tiny muted num">' + b.d.getDate() + '</span></div>').join('') + '</div></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" class="mt"><div class="tile" style="background:#0F2A44;color:#fff"><span class="small" style="color:#B9CCDB">عليك لفرات (عمولة)</span><b>' + fmt(owe) + '</b><span class="tiny" style="color:#B9CCDB">تدفعها للإدارة</span></div>' +
+        '<div class="tile" style="background:#1BB5B0"><span class="small">عند السواق إلك</span><b>' + fmt(Object.values(byDrv).reduce((a, x) => a + x.sum, 0)) + '</b><span class="tiny">فلوس الأكل</span></div></div>' +
+        (Object.keys(byDrv).length ? '<h2 class="t t3 mt2">فلوس عند السواق</h2><p class="small muted" style="margin:2px 0 0">من يسلّمك السائق فلوس الأكل، دوس «استلمت»</p><div class="col mt" style="gap:10px">' + Object.entries(byDrv).map(([d, x]) => '<div class="card row"><span class="ico">' + I('moto', 20, '#0B7F7B') + '</span><span class="grow"><b>' + money(x.sum) + '</b><br><span class="small muted"><span class="num">' + x.n + '</span> طلب</span></span><button class="btn sm" data-cash="' + d + '">استلمت</button></div>').join('') + '</div>' : '') +
+        '<h2 class="t t3 mt2">آخر الطلبات</h2><div class="card mt" style="padding:4px 16px">' + (rows.slice(0, 30).map(o => '<div class="row between" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span>طلب <span class="num">' + o.number + '</span><br><span class="tiny muted">' + A.dayLabel(o.delivered_at) + ' ' + A.hm(o.delivered_at) + '</span></span><span style="text-align:left"><b>' + money(o.items_total) + '</b><br><span class="tiny muted">عمولة <span class="num">' + fmt(o.commission) + '</span>' + (o.commission_settled ? ' ✓' : '') + '</span></span></div>').join('') || '<p class="muted small">ماكو طلبات بهاي الفترة</p>') + '</div></div>';
+      bindOpen(root);
+      A.$$('[data-r]', root).forEach(b => b.onclick = () => { range = b.dataset.r; draw() });
+      A.$$('[data-cash]', root).forEach(b => b.onclick = async () => {
+        if (!(await A.ask('استلمت الفلوس من السائق؟', 'نسجّلها واصلة، وما ترجع تنحسب', 'إي، استلمت'))) return;
+        try { await A.api.confirmCash(S.shop.id, b.dataset.cash); all.forEach(o => { if (o.driver_id === b.dataset.cash) o.shop_cash_paid = true }); draw() } catch (e) { A.fail(e) }
+      });
+    };
+    draw();
+  });
+
+  // ───────── الإعدادات ─────────
+  A.route('/s/settings', async () => {
+    if (!(await ensureShop())) return;
+    const s = S.shop;
+    const DAYS = [['س', 6], ['ح', 0], ['ن', 1], ['ث', 2], ['ر', 3], ['خ', 4], ['ج', 5]];
+    const root = A.view('<div class="hdr-navy" style="padding-bottom:84px"><h1 class="t t1">الإعدادات</h1><p class="muted" style="margin:2px 0 0">' + esc(s.name) + '</p></div>' +
+      '<div class="pad overlap col" style="gap:14px;margin-top:-62px">' +
+      '<div class="row" style="height:104px;border-radius:26px;background:' + (s.is_open ? '#1BB5B0' : '#F4F1EA') + ';padding:0 20px;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="grow"><span class="t t2" style="display:block">' + (s.is_open ? 'المحل مفتوح' : 'المحل مسدود') + '</span><span class="small" style="font-weight:500">' + (s.is_open ? 'الطلبات توصلك هسه' : 'ما توصلك طلبات') + '</span></span><button class="sw' + (s.is_open ? ' on' : '') + '" id="op2" aria-label="مفتوح" aria-pressed="' + s.is_open + '"><i>' + (s.is_open ? I('check', 18, '#0B7F7B', 3) : '') + '</i></button></div>' +
+      '<div class="card"><div class="row">' + I('clock', 20, '#0B7F7B') + '<b class="grow">الدوام</b></div><div class="row mt" style="gap:8px"><label class="field grow" style="height:50px"><span class="small muted">من</span><input id="ot" type="time" value="' + esc((s.open_time || '10:00').slice(0, 5)) + '"></label><label class="field grow" style="height:50px"><span class="small muted">لـ</span><input id="ct" type="time" value="' + esc((s.close_time || '23:00').slice(0, 5)) + '"></label></div>' +
+      '<div class="row between mt">' + DAYS.map(([t, d]) => '<button class="dy" data-d="' + d + '" style="width:38px;height:38px;border-radius:50%;border:0;font-weight:700;' + ((s.open_days || []).includes(d) ? 'background:#0F2A44;color:#fff' : 'background:#F4F1EA;color:#6B7E90') + '">' + t + '</button>').join('') + '</div>' +
+      '<p class="tiny muted" style="margin:8px 0 0">الدوام للعرض بس، والمحل يفتح ويسد من الزر فوك.</p></div>' +
+      '<div class="card row"><span class="grow"><b>وقت التجهيز</b><br><span class="small muted">الزبون يشوفه قبل ما يطلب</span></span><button class="icon-btn" id="pm" aria-label="نقّص">' + I('minus', 18, '#0F2A44', 2.6) + '</button><span style="min-width:56px;text-align:center"><b class="t num" style="font-size:24px" id="pv">' + s.prep_minutes + '</b><br><span class="tiny muted">دقيقة</span></span><button class="icon-btn" id="pp" style="background:#0F2A44" aria-label="زيد">' + I('plus', 18, '#fff', 2.6) + '</button></div>' +
+      '<button class="btn" id="sv">احفظ</button>' +
+      '<div class="card" style="padding:4px 18px">' +
+      '<button class="list-row" id="info" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('shop', 20, '#0B7F7B') + '</span><span class="grow"><b>معلومات المحل</b><br><span class="small muted">الاسم، الشعار، الغلاف</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
+      '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><span class="grow"><b>اطلب كزبون</b></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
+      '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><span class="grow"><b>اطلع من الحساب</b></span></button></div></div>', 'shop');
+    let prep = s.prep_minutes, days = (s.open_days || []).slice();
+    A.$('#pm', root).onclick = () => { prep = Math.max(5, prep - 5); A.$('#pv', root).textContent = prep };
+    A.$('#pp', root).onclick = () => { prep = Math.min(120, prep + 5); A.$('#pv', root).textContent = prep };
+    A.$$('.dy', root).forEach(b => b.onclick = () => { const d = Number(b.dataset.d); days = days.includes(d) ? days.filter(x => x !== d) : days.concat(d); b.style.background = days.includes(d) ? '#0F2A44' : '#F4F1EA'; b.style.color = days.includes(d) ? '#fff' : '#6B7E90' });
+    A.$('#op2', root).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { is_open: !s.is_open }); A.render() } catch (e) { A.fail(e) } };
+    A.$('#sv', root).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { prep_minutes: prep, open_time: A.$('#ot', root).value, close_time: A.$('#ct', root).value, open_days: days }); A.toast('انحفظت') } catch (e) { A.fail(e) } };
+    A.$('#info', root).onclick = () => {
+      const d = { logo_url: s.logo_url, cover_url: s.cover_url };
+      A.sheet('<h2 class="t t2">معلومات المحل</h2><div class="row mt"><button id="lg" class="photo" style="width:78px;height:78px;border-radius:22px;flex:none;' + (d.logo_url ? 'background-image:url(\'' + esc(d.logo_url) + '\')' : 'border:2px dashed #0B7F7B') + '">' + (d.logo_url ? '' : I('cam', 24, '#0B7F7B')) + '</button><label class="field grow"><input id="nm" value="' + esc(s.name) + '"></label></div>' +
+        '<button id="cv" class="photo mt" style="width:100%;height:120px;border-radius:20px;flex-direction:column;font-weight:600;' + (d.cover_url ? 'background-image:url(\'' + esc(d.cover_url) + '\')' : 'border:2px dashed #0B7F7B') + '">' + (d.cover_url ? '' : I('cam', 26, '#0B7F7B') + 'صورة الغلاف') + '</button><button class="btn mt" id="sv2">احفظ</button>', (el, close) => {
+          const up = (id, key, max) => A.$(id, el).onclick = async () => { try { const u = await A.uploadPhoto('pics', { max }); if (u) { d[key] = u; const b = A.$(id, el); b.style.backgroundImage = 'url("' + u + '")'; b.innerHTML = ''; b.style.border = '0' } } catch (e) { A.fail(e) } };
+          up('#lg', 'logo_url', 600); up('#cv', 'cover_url', 1400);
+          A.$('#sv2', el).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { name: A.$('#nm', el).value.trim() || s.name, logo_url: d.logo_url, cover_url: d.cover_url }); close(); A.render() } catch (e) { A.fail(e) } };
+        });
+    };
+    A.$('#cust', root).onclick = () => { A.stopShopWatch(); A.setRole('customer'); A.afterLogin() };
+    A.$('#out', root).onclick = () => { A.stopShopWatch(); A.logout() };
+  });
+})();

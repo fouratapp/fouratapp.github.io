@@ -1,0 +1,426 @@
+// فرات — النواة: الحالة، التنقل، الاتصال بالسيرفر، وأدوات الشاشات
+(function () {
+  const C = window.FOURAT;
+  const MOCK = /[?&]mock=1/.test(location.search) || !!(window.FOURAT && window.FOURAT.MOCK);
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => Number(n || 0).toLocaleString('en-US');
+  const money = n => '<span class="num">' + fmt(n) + '</span> د.ع';
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('fourat.' + k); return v == null ? d : JSON.parse(v) } catch (e) { return d } },
+    set(k, v) { try { localStorage.setItem('fourat.' + k, JSON.stringify(v)) } catch (e) { } },
+    del(k) { try { localStorage.removeItem('fourat.' + k) } catch (e) { } }
+  };
+
+  // ───────── الحالة ─────────
+  const S = {
+    user: null, profile: null,
+    role: store.get('role', 'customer'),
+    shop: null, driver: null, settings: {},
+    cart: store.get('cart', { shopId: null, shopName: '', items: {} }),
+    address: store.get('address', null)
+  };
+
+  // ───────── أدوات ─────────
+  function toast(msg, err) {
+    const box = $('#toast'); box.innerHTML = ''; const d = document.createElement('div');
+    d.className = err ? 'err' : ''; d.textContent = msg; box.appendChild(d);
+    setTimeout(() => d.remove(), err ? 4200 : 2600);
+  }
+  function errMsg(e) {
+    const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
+    if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'ماكو إنترنت، جرّب مرة ثانية';
+    if (/JWT|token|session/i.test(m)) return 'انتهت الجلسة، ادخل مرة ثانية';
+    if (/[\u0600-\u06FF]/.test(m)) return m.replace(/^.*?ERROR:\s*/, '');
+    return 'صار خطأ، جرّب مرة ثانية';
+  }
+  function fail(e) { console.error(e); toast(errMsg(e), true) }
+  function hm(ts) {
+    if (!ts) return '';
+    const d = new Date(ts); let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0');
+    const ap = h < 12 ? 'ص' : 'م'; h = h % 12 || 12; return h + ':' + m + ' ' + ap;
+  }
+  function dayLabel(ts) {
+    const d = new Date(ts), n = new Date();
+    const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    const diff = Math.round((b - a) / 864e5);
+    if (diff === 0) return 'اليوم'; if (diff === 1) return 'البارحة';
+    return d.getDate() + '/' + (d.getMonth() + 1);
+  }
+  function distM(a, b, c, d) {
+    const R = 6371000, t = x => x * Math.PI / 180;
+    const h = Math.sin(t(c - a) / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(t(d - b) / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  const km = m => (m < 1000 ? Math.round(m / 50) * 50 + ' م' : (m / 1000).toFixed(1) + ' كم');
+  const STATUS = {
+    pending: 'ينتظر المحل', accepted: 'يتجهّز', ready: 'جاهز', picked: 'بالطريق',
+    delivered: 'وصل', rejected: 'انرفض', cancelled: 'انلغى'
+  };
+  const TYPES = { restaurant: 'مطعم', market: 'ماركت', cosmetics: 'كوزمتك', other: 'محل' };
+  const TYPE_ICON = { restaurant: 'fork', market: 'basket', cosmetics: 'lip', other: 'shop' };
+
+  function normPhone(v) {
+    let d = String(v || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g, '');
+    if (d.startsWith('00964')) d = d.slice(5); else if (d.startsWith('964')) d = d.slice(3);
+    if (d.startsWith('0')) d = d.slice(1);
+    return /^7\d{9}$/.test(d) ? '964' + d : null;
+  }
+  const showPhone = p => p ? '0' + String(p).replace(/^964/, '') : '';
+
+  // ───────── الاتصال بالسيرفر ─────────
+  let sb = null;
+  if (!MOCK && window.supabase) {
+    sb = supabase.createClient(C.SB_URL, C.SB_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'fourat-auth', detectSessionInUrl: false }
+    });
+  }
+  async function q(p) { const r = await p; if (r.error) throw r.error; return r.data }
+
+  const Real = {
+    async sendCode(phone) {
+      const r = await sb.functions.invoke('auth-otp', { body: { action: 'send', phone } });
+      if (r.error) throw await fnErr(r.error);
+      return r.data || {};
+    },
+    async verifyCode(phone, code) {
+      const r = await sb.functions.invoke('auth-otp', { body: { action: 'verify', phone, code } });
+      if (r.error) throw await fnErr(r.error);
+      let v = await sb.auth.verifyOtp({ token_hash: r.data.token_hash, type: 'magiclink' });
+      if (v.error) v = await sb.auth.verifyOtp({ token_hash: r.data.token_hash, type: 'email' });
+      if (v.error) throw v.error;
+      return true;
+    },
+    // مؤقت (بدون رمز): الحساب = الرقم. لازم ينشال من يرجع رمز الواتساب
+    async quickLogin(phone) {
+      const email = phone + '@users.fourat.app', password = 'Fourat#' + phone + '#tmp';
+      let r = await sb.auth.signInWithPassword({ email, password });
+      if (!r.error) return true;
+      if (!/invalid login credentials/i.test(r.error.message || '')) throw r.error;
+      let auto = null;
+      try { const st = await (await fetch(C.SB_URL + '/auth/v1/settings', { headers: { apikey: C.SB_KEY } })).json(); auto = st.mailer_autoconfirm } catch (e) { }
+      if (auto === false) throw new Error('التسجيل مو مفعّل بعد بالسيرفر');
+      r = await sb.auth.signUp({ email, password, options: { data: { phone } } });
+      if (r.error) throw r.error;
+      if (!r.data.session) throw new Error('التسجيل مو مفعّل بعد بالسيرفر');
+      return true;
+    },
+    async session() { const r = await sb.auth.getSession(); return r.data.session ? r.data.session.user : null },
+    async signOut() { await sb.auth.signOut() },
+    async profile() { const u = await Real.session(); if (!u) return null; return q(sb.from('profiles').select('*').eq('id', u.id).maybeSingle()) },
+    async setName(name) { const u = await Real.session(); return q(sb.from('profiles').update({ name }).eq('id', u.id)) },
+    async settings() { const rows = await q(sb.from('settings').select('key,value')); const o = {}; rows.forEach(r => o[r.key] = r.value); return o },
+    async addresses() { return q(sb.from('addresses').select('*').order('created_at', { ascending: false })) },
+    async addAddress(a) { const u = await Real.session(); return q(sb.from('addresses').insert(Object.assign({ user_id: u.id }, a)).select().single()) },
+    async shops() { return q(sb.from('shops').select('*').eq('status', 'active').order('sort').order('created_at')) },
+    async shopById(id) { return q(sb.from('shops').select('*').eq('id', id).maybeSingle()) },
+    async menu(shopId) {
+      const [cats, prods] = await Promise.all([
+        q(sb.from('categories').select('*').eq('shop_id', shopId).order('sort').order('name')),
+        q(sb.from('products').select('*').eq('shop_id', shopId).order('sort').order('created_at'))]);
+      return { cats, prods };
+    },
+    async promos() { return q(sb.from('promos').select('*, shops(name,logo_url,type)').eq('active', true).order('featured', { ascending: false }).order('sort')) },
+    async quote(shopId, items, lat, lng) { return q(sb.rpc('quote_order', { p_shop: shopId, p_items: items, p_lat: lat, p_lng: lng })) },
+    async placeOrder(shopId, items, addr, note) { return q(sb.rpc('place_order', { p_shop: shopId, p_items: items, p_address: addr, p_note: note || null })) },
+    async myOrders() { const u = await Real.session(); return q(sb.from('orders').select('*, shops(name,logo_url), order_items(*)').eq('customer_id', u.id).order('created_at', { ascending: false }).limit(60)) },
+    async orderById(id) { return q(sb.from('orders').select('*, shops(name,logo_url,phone,lat,lng), order_items(*)').eq('id', id).maybeSingle()) },
+    async cancelOrder(id) { return q(sb.rpc('customer_cancel', { p_order: id })) },
+    async rate(id, n) { return q(sb.rpc('rate_order', { p_order: id, p_stars: n })) },
+    async contacts(id) { return q(sb.rpc('order_contacts', { p_order: id })) },
+    // المحل
+    async myShop() { const u = await Real.session(); return q(sb.from('shops').select('*').eq('owner_id', u.id).order('created_at').limit(1).maybeSingle()) },
+    async createShop(d) { const u = await Real.session(); return q(sb.from('shops').insert(Object.assign({ owner_id: u.id }, d)).select().single()) },
+    async updateShop(id, patch) { return q(sb.from('shops').update(patch).eq('id', id).select().single()) },
+    async shopOrders(shopId, days) {
+      const since = new Date(Date.now() - (days || 2) * 864e5).toISOString();
+      return q(sb.from('orders').select('*, order_items(*)').eq('shop_id', shopId).gte('created_at', since).order('created_at', { ascending: false }));
+    },
+    async shopMoneyOrders(shopId) { return q(sb.from('orders').select('id,number,items_total,commission,commission_settled,shop_cash_paid,driver_id,delivered_at,created_at,status').eq('shop_id', shopId).eq('status', 'delivered').order('delivered_at', { ascending: false }).limit(500)) },
+    async respond(id, accept, prep, reason) { return q(sb.rpc('shop_respond', { p_order: id, p_accept: accept, p_prep: prep || null, p_reason: reason || null })) },
+    async ready(id) { return q(sb.rpc('shop_ready', { p_order: id })) },
+    async confirmCash(shopId, driverId) { return q(sb.rpc('shop_confirm_cash', { p_shop: shopId, p_driver: driverId })) },
+    async saveCategory(c) { return c.id ? q(sb.from('categories').update({ name: c.name, sort: c.sort || 0 }).eq('id', c.id).select().single()) : q(sb.from('categories').insert(c).select().single()) },
+    async deleteCategory(id) { return q(sb.from('categories').delete().eq('id', id)) },
+    async saveProduct(p) {
+      const row = { name: p.name, price: p.price, description: p.description || null, category_id: p.category_id || null, image_url: p.image_url || null, available: p.available !== false };
+      return p.id ? q(sb.from('products').update(row).eq('id', p.id).select().single()) : q(sb.from('products').insert(Object.assign({ shop_id: p.shop_id }, row)).select().single());
+    },
+    async setAvailable(id, v) { return q(sb.from('products').update({ available: v }).eq('id', id)) },
+    async deleteProduct(id) { return q(sb.from('products').delete().eq('id', id)) },
+    // السائق
+    async myDriver() { const u = await Real.session(); return q(sb.from('drivers').select('*').eq('id', u.id).maybeSingle()) },
+    async createDriver(d) { const u = await Real.session(); return q(sb.from('drivers').insert(Object.assign({ id: u.id }, d)).select().single()) },
+    async setOnline(b) { return q(sb.rpc('driver_set_online', { p_online: b })) },
+    async ping(lat, lng) { return q(sb.rpc('driver_ping', { p_lat: lat, p_lng: lng })) },
+    async offers() { return q(sb.from('order_offers').select('*').order('created_at')) },
+    async claim(id) { return q(sb.rpc('driver_claim', { p_order: id })) },
+    async pickup(id) { return q(sb.rpc('driver_pickup', { p_order: id })) },
+    async deliver(id, photo) { return q(sb.rpc('driver_deliver', { p_order: id, p_photo: photo })) },
+    async driverOrders() { const u = await Real.session(); return q(sb.from('orders').select('*, shops(name,phone,lat,lng,logo_url), order_items(*)').eq('driver_id', u.id).order('created_at', { ascending: false }).limit(300)) },
+    // الإدارة
+    async adminShops() { return q(sb.from('shops').select('*').order('created_at', { ascending: false })) },
+    async adminDrivers() { return q(sb.from('drivers').select('*, profiles(phone,blocked)').order('created_at', { ascending: false })) },
+    async adminOrders(days) {
+      const since = new Date(Date.now() - (days || 1) * 864e5).toISOString();
+      return q(sb.from('orders').select('*, shops(name), order_items(*)').gte('created_at', since).order('created_at', { ascending: false }));
+    },
+    async adminMoney() { return q(sb.from('orders').select('id,shop_id,driver_id,items_total,delivery_fee,service_fee,commission,commission_settled,service_settled,delivered_at,shops(name)').eq('status', 'delivered').order('delivered_at', { ascending: false }).limit(3000)) },
+    async setShop(id, status, sort) { return q(sb.rpc('admin_set_shop', { p_shop: id, p_status: status, p_sort: sort == null ? null : sort })) },
+    async setDriver(id, status, deposit) { return q(sb.rpc('admin_set_driver', { p_driver: id, p_status: status, p_deposit: deposit == null ? null : deposit })) },
+    async settleShop(id) { return q(sb.rpc('admin_settle_shop', { p_shop: id })) },
+    async settleDriver(id) { return q(sb.rpc('admin_settle_driver', { p_driver: id })) },
+    async setSetting(k, v) { return q(sb.rpc('admin_set_setting', { p_key: k, p_value: v })) },
+    async adminCancel(id, reason) { return q(sb.rpc('admin_cancel_order', { p_order: id, p_reason: reason })) },
+    async savePromo(p) { return p.id ? q(sb.from('promos').update(p).eq('id', p.id)) : q(sb.from('promos').insert(p)) },
+    async deletePromo(id) { return q(sb.from('promos').delete().eq('id', id)) },
+    async signed(path) { if (!path) return ''; if (/^https?:/.test(path)) return path; const b = path.split(':')[0], p = path.slice(b.length + 1); const r = await sb.storage.from(b).createSignedUrl(p, 3600); return r.data ? r.data.signedUrl : '' },
+    async upload(bucket, blob) {
+      const u = await Real.session();
+      const path = u.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.jpg';
+      await q(sb.storage.from(bucket).upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+      if (bucket === 'pics') return sb.storage.from('pics').getPublicUrl(path).data.publicUrl;
+      return bucket + ':' + path;
+    },
+    async savePushToken(token, role) { const u = await Real.session(); return q(sb.from('push_tokens').upsert({ token, user_id: u.id, role, updated_at: new Date().toISOString() })) },
+    watch(table, filter, cb) {
+      const opt = { event: '*', schema: 'public', table }; if (filter) opt.filter = filter;
+      const ch = sb.channel(table + '-' + Math.random().toString(36).slice(2)).on('postgres_changes', opt, p => cb(p)).subscribe();
+      return () => { try { sb.removeChannel(ch) } catch (e) { } };
+    }
+  };
+  async function fnErr(e) {
+    try { if (e && e.context && e.context.json) { const j = await e.context.json(); if (j && j.error) return new Error(j.error) } } catch (x) { }
+    return e;
+  }
+
+  // ───────── صور: تصغير قبل الرفع ─────────
+  function shrink(file, max, qual) {
+    return new Promise((res, rej) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => {
+        let w = img.naturalWidth, h = img.naturalHeight; const k = Math.min(1, (max || 1100) / Math.max(w, h));
+        w = Math.round(w * k); h = Math.round(h * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+        c.toBlob(b => b ? res(b) : rej(new Error('صورة غلط')), 'image/jpeg', qual || 0.82);
+      };
+      img.onerror = () => rej(new Error('ما گدرت أفتح الصورة'));
+      img.src = url;
+    });
+  }
+  function pickPhoto(opts) {
+    return new Promise(res => {
+      const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+      if (opts && opts.camera) i.capture = 'environment';
+      i.onchange = () => res(i.files && i.files[0] ? i.files[0] : null);
+      i.click();
+    });
+  }
+  async function uploadPhoto(bucket, opts) {
+    const f = await pickPhoto(opts); if (!f) return null;
+    toast('ديرفع الصورة…');
+    const blob = await shrink(f, opts && opts.max, opts && opts.q);
+    return App.api.upload(bucket, blob);
+  }
+
+  // ───────── الرنة ─────────
+  const Ring = {
+    a: null, on: false, unlocked: false,
+    init() {
+      const un = () => {
+        if (Ring.unlocked) return; Ring.unlocked = true;
+        try { Ring.a = Ring.a || new Audio('ring.mp3'); Ring.a.muted = true; const p = Ring.a.play(); if (p && p.then) p.then(() => { if (!Ring.on) { Ring.a.pause(); Ring.a.currentTime = 0 } Ring.a.muted = false }).catch(() => { Ring.a.muted = false }) } catch (e) { }
+      };
+      ['touchstart', 'pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, un, { capture: true, passive: true, once: true }));
+    },
+    start() {
+      Ring.on = true;
+      try { Ring.a = Ring.a || new Audio('ring.mp3'); Ring.a.loop = true; Ring.a.muted = false; Ring.a.currentTime = 0; const p = Ring.a.play(); if (p && p.catch) p.catch(() => { }) } catch (e) { }
+      try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]) } catch (e) { }
+    },
+    stop() { Ring.on = false; try { Ring.a && Ring.a.pause() } catch (e) { } try { navigator.vibrate && navigator.vibrate(0) } catch (e) { } }
+  };
+
+  // ───────── الخريطة ─────────
+  let leafletP = null;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletP) return leafletP;
+    leafletP = new Promise((res, rej) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+      const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+      s.onload = () => res(window.L); s.onerror = () => { leafletP = null; rej(new Error('ما انفتحت الخريطة')) };
+      document.head.appendChild(s);
+    });
+    return leafletP;
+  }
+  async function makeMap(el, lat, lng, zoom) {
+    const L = await loadLeaflet();
+    const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([lat, lng], zoom || 16);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    m.attributionControl.setPrefix('');
+    return m;
+  }
+  function myLocation() {
+    return new Promise((res, rej) => {
+      if (!navigator.geolocation) return rej(new Error('الموبايل ما يدعم الموقع'));
+      navigator.geolocation.getCurrentPosition(p => res([p.coords.latitude, p.coords.longitude]),
+        () => rej(new Error('شغّل الموقع (GPS) واسمح لفرات')), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    });
+  }
+
+  // ───────── شاشات منبثقة ─────────
+  function sheet(html, onMount) {
+    const s = document.createElement('div'); s.className = 'scrim';
+    s.innerHTML = '<div class="sheet" role="dialog"><div class="grab"></div>' + html + '</div>';
+    const close = () => { s.remove() };
+    s.addEventListener('click', e => { if (e.target === s) close() });
+    document.body.appendChild(s);
+    if (onMount) onMount(s.firstChild, close);
+    return close;
+  }
+  function ask(title, body, yes, danger) {
+    return new Promise(res => {
+      sheet('<h2 class="t t2">' + esc(title) + '</h2>' + (body ? '<p class="muted">' + esc(body) + '</p>' : '') +
+        '<div class="col mt"><button class="btn ' + (danger ? 'red' : '') + '" data-y>' + esc(yes || 'إي') + '</button><button class="btn ghost" data-n>لا</button></div>',
+        (el, close) => {
+          el.querySelector('[data-y]').onclick = () => { close(); res(true) };
+          el.querySelector('[data-n]').onclick = () => { close(); res(false) };
+        });
+    });
+  }
+  function overlay(html, cls) {
+    const o = document.createElement('div'); o.className = 'ring ' + (cls || '');
+    o.innerHTML = '<div>' + html + '</div>'; document.body.appendChild(o);
+    return o;
+  }
+
+  // ───────── زر السحب ─────────
+  function swipe(el, onDone) {
+    const knob = el.querySelector('.knob'); let x0 = null, dx = 0, max = 0, busy = false;
+    const set = v => { knob.style.transform = 'translateX(' + (-v) + 'px)'; el.querySelector('.lab').style.opacity = String(1 - v / max * 0.9) };
+    const reset = () => { knob.style.transition = 'transform .2s'; set(0); dx = 0; setTimeout(() => knob.style.transition = '', 220) };
+    knob.addEventListener('pointerdown', e => { if (busy) return; x0 = e.clientX; max = el.clientWidth - knob.clientWidth - 12; knob.setPointerCapture(e.pointerId) });
+    knob.addEventListener('pointermove', e => { if (x0 == null) return; dx = Math.max(0, Math.min(max, x0 - e.clientX)); set(dx) });
+    const up = async () => {
+      if (x0 == null) return; x0 = null;
+      if (dx > max * 0.72) {
+        busy = true; set(max); el.classList.add('done');
+        try { await onDone() } catch (e) { fail(e) }
+        busy = false; el.classList.remove('done'); reset();
+      } else reset();
+    };
+    knob.addEventListener('pointerup', up); knob.addEventListener('pointercancel', up);
+    // للأمان: دوسة مطوّلة على الشريط كله
+    el.addEventListener('keydown', async e => { if (e.key === 'Enter' && !busy) { busy = true; try { await onDone() } catch (x) { fail(x) } busy = false } });
+  }
+  function swipeHTML(label, knobIcon) {
+    return '<div class="swipe" tabindex="0" role="button" aria-label="' + esc(label) + '"><div class="lab">' + esc(label) + ' ' + I('fwd', 22, '#0F2A44', 2.6) +
+      '</div><div class="knob">' + (knobIcon || LOGO(40, '#1BB5B0', '#fff', '#1BB5B0')) + '</div></div>';
+  }
+
+  // ───────── التنقل ─────────
+  const routes = [];
+  function route(pattern, fn, opt) {
+    const keys = []; const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (m, k) => { keys.push(k); return '([^/]+)' }) + '$');
+    routes.push({ re, keys, fn, opt: opt || {} });
+  }
+  // التنقل بـ history (يشتغل حتى داخل الإطارات اللي تمنع تغيير الـ hash) + زر الرجوع يرجّع الشاشة السابقة
+  function go(path, replace) {
+    const h = '#' + path;
+    if (location.hash === h && !replace) return render();
+    try { history[replace ? 'replaceState' : 'pushState'](null, '', h) } catch (e) { if (replace) location.replace(h); else location.hash = path; return }
+    render();
+  }
+  let cleanup = [];
+  function onLeave(fn) { cleanup.push(fn) }
+  async function render() {
+    cleanup.forEach(f => { try { f() } catch (e) { } }); cleanup = [];
+    // الشاشات المؤقتة (خريطة، اختيار مكان، أوراق تحت) تنسد ويا التنقل — الرنّة تبقى
+    $$('.ring.temp, .scrim').forEach(x => x.remove());
+    const path = ((location.hash || '#/').slice(1) || '/').split('?')[0];
+    for (const r of routes) {
+      const m = path.match(r.re);
+      if (!m) continue;
+      if (!r.opt.public && !S.user) return go('/login', true);
+      const p = {}; r.keys.forEach((k, i) => p[k] = decodeURIComponent(m[i + 1]));
+      window.scrollTo(0, 0);
+      try { await r.fn(p) } catch (e) { fail(e) }
+      return;
+    }
+    go(home(), true);
+  }
+  function view(html, navKey) {
+    const app = $('#app');
+    app.innerHTML = '<div class="page' + (navKey === false ? ' nonav' : '') + '">' + html + '</div>' + (navKey === false ? '' : nav(navKey));
+    $$('.nav [data-go]', app).forEach(b => b.onclick = () => go(b.dataset.go));
+    return app.firstChild;
+  }
+  const NAVS = {
+    customer: [['/home', 'home', 'الرئيسية'], ['/offers', 'tag', 'العروض'], ['/cart', 'cart', 'السلة'], ['/orders', 'receipt', 'الطلبات'], ['/account', 'user', 'حسابي']],
+    shop: [['/s/orders', 'receipt', 'الطلبات'], ['/s/menu', 'menu', 'المنيو'], ['/s/money', 'wallet', 'الحساب'], ['/s/settings', 'gear', 'الإعدادات']],
+    driver: [['/d/home', 'scooter', 'الطلبات'], ['/d/money', 'wallet', 'أرباحي'], ['/d/account', 'user', 'حسابي']],
+    admin: [['/a/home', 'home', 'الرئيسية'], ['/a/orders', 'receipt', 'الطلبات'], ['/a/people', 'people', 'الناس'], ['/a/money', 'wallet', 'الفلوس'], ['/a/settings', 'gear', 'المزيد']]
+  };
+  function nav(key) {
+    const role = (key || '').split(':')[0] || S.role;
+    const items = NAVS[role] || NAVS.customer; const cur = (location.hash || '').slice(1);
+    const badge = { '/cart': cartCount() };
+    return '<nav class="nav" aria-label="القائمة">' + items.map(([p, ic, t]) => {
+      const on = cur === p || cur.startsWith(p + '/');
+      return '<button type="button" data-go="' + p + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '><span class="nb">' +
+        I(ic, on ? 22 : 24, on ? '#fff' : '#4A5F74', on ? 2.2 : 2) + '</span>' + t + (badge[p] ? '<span class="dot num">' + badge[p] + '</span>' : '') + '</button>';
+    }).join('') + '</nav>';
+  }
+  function home() {
+    if (!S.user) return '/login';
+    if (S.role === 'admin') return '/a/home';
+    if (S.role === 'shop') return '/s/orders';
+    if (S.role === 'driver') return '/d/home';
+    return '/home';
+  }
+  function setRole(r) { S.role = r; store.set('role', r) }
+
+  // ───────── السلة ─────────
+  function cartCount() { return Object.values(S.cart.items || {}).reduce((a, it) => a + it.qty, 0) }
+  function cartSave() { store.set('cart', S.cart) }
+  function cartAdd(shop, p, d) {
+    if (S.cart.shopId && S.cart.shopId !== shop.id && cartCount() > 0) return false;
+    if (S.cart.shopId !== shop.id) S.cart = { shopId: shop.id, shopName: shop.name, items: {} };
+    const it = S.cart.items[p.id] || { id: p.id, name: p.name, price: p.price, qty: 0, image: p.image_url };
+    it.qty = Math.max(0, Math.min(99, it.qty + d));
+    if (it.qty === 0) delete S.cart.items[p.id]; else S.cart.items[p.id] = it;
+    if (!Object.keys(S.cart.items).length) S.cart = { shopId: null, shopName: '', items: {} };
+    cartSave(); return true;
+  }
+  function cartClear() { S.cart = { shopId: null, shopName: '', items: {} }; cartSave() }
+
+  // ───────── البداية ─────────
+  async function loadMe() {
+    S.user = await App.api.session();
+    S.profile = S.user ? await App.api.profile() : null;
+    try { S.settings = await App.api.settings() } catch (e) { }
+  }
+  async function start() {
+    if (MOCK) App.api = window.MockAPI;
+    Ring.init();
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && !MOCK) navigator.serviceWorker.register('sw.js').catch(() => { });
+    try { await loadMe() } catch (e) { console.error(e) }
+    if (S.profile && S.profile.blocked) { await App.api.signOut(); S.user = null; toast('حسابك موقوف، احجي ويّا الإدارة', true) }
+    window.addEventListener('popstate', render); // يجي ويّا زر الرجوع وويّا تغيير الـ hash
+    document.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href^="#/"]');
+      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return;
+      e.preventDefault(); go(a.getAttribute('href').slice(1));
+    });
+    if (!location.hash || location.hash === '#/') go(home(), true); else render();
+  }
+
+  window.App = {
+    S, MOCK, api: Real, $, $$, esc, fmt, money, store, toast, fail, errMsg, hm, dayLabel, distM, km, STATUS, TYPES, TYPE_ICON,
+    normPhone, showPhone, Ring, makeMap, loadLeaflet, myLocation, sheet, ask, overlay, swipe, swipeHTML, route, go, render, view,
+    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, uploadPhoto, pickPhoto, shrink, loadMe, start
+  };
+})();
