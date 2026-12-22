@@ -149,6 +149,7 @@
     async driverOrders() { return db.orders.filter(o => o.driver_id === db.session).map(withItems) },
     async adminShops() { if (!isAdmin()) err('للإدارة بس'); return clone(db.shops) },
     async adminDrivers() { if (!isAdmin()) err('للإدارة بس'); return db.drivers.map(d => Object.assign(clone(d), { profiles: clone(db.profiles.find(p => p.id === d.id) || {}) })) },
+    async adminShopOrders(id) { if (!isAdmin()) err('للإدارة بس'); return clone(db.orders.filter(o => o.shop_id === id)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) },
     async adminOrders() { if (!isAdmin()) err('للإدارة بس'); return db.orders.map(withItems) },
     async adminMoney() { return db.orders.filter(o => o.status === 'delivered').map(o => Object.assign(clone(o), { shops: { name: (db.shops.find(s => s.id === o.shop_id) || {}).name } })) },
     async setShop(id, status, sort) { if (!isAdmin()) err('للإدارة بس'); const s = db.shops.find(s => s.id === id); s.status = status; if (sort != null) s.sort = sort; if (status !== 'active') s.is_open = false; save(); return clone(s) },

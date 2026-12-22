@@ -162,6 +162,7 @@
     // الإدارة
     async adminShops() { return q(sb.from('shops').select('*').order('created_at', { ascending: false })) },
     async adminDrivers() { return q(sb.from('drivers').select('*, profiles(phone,blocked)').order('created_at', { ascending: false })) },
+    async adminShopOrders(id) { return q(sb.from('orders').select('id,number,status,items_total,commission,commission_settled,created_at,delivered_at').eq('shop_id', id).order('created_at', { ascending: false }).limit(1000)) },
     async adminOrders(days) {
       const since = new Date(Date.now() - (days || 1) * 864e5).toISOString();
       return q(sb.from('orders').select('*, shops(name), order_items(*)').gte('created_at', since).order('created_at', { ascending: false }));

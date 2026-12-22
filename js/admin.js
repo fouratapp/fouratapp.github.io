@@ -78,6 +78,71 @@
     A.onLeave(un);
   });
 
+  // ───────── تفاصيل المحل (الإدارة تضغط على أي محل) ─────────
+  const DAY_T = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+  const t12 = t => { if (!t) return '—'; const [h, m] = String(t).split(':').map(Number); return (((h + 11) % 12) + 1) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' ص' : ' م') };
+  const SHOP_ST = { active: ['مفعّل', '#1BB5B0', '#0F2A44'], pending: ['ينتظر موافقتك', '#F6EEDF', '#0F2A44'], suspended: ['موقوف', '#C2410C', '#fff'], rejected: ['مرفوض', '#C2410C', '#fff'] };
+  async function shopDetails(id, onChange) {
+    const ov = A.overlay('<div class="asd" style="min-height:100%;background:var(--sand2);padding-bottom:40px"><div class="spin" style="margin:40vh auto 0"></div></div>', 'temp');
+    const close = () => ov.remove();
+    const box = ov.firstChild; box.style.background = 'var(--sand2)'; box.style.paddingBottom = '40px';
+    const draw = async () => {
+      let s, m, ords;
+      try { [s, m, ords] = await Promise.all([A.api.adminShops().then(l => l.find(x => x.id === id)), A.api.menu(id), A.api.adminShopOrders(id)]) }
+      catch (e) { A.fail(e); return close() }
+      if (!s) { A.toast('المحل مو موجود', true); return close() }
+      const st = SHOP_ST[s.status] || SHOP_ST.pending;
+      const del = ords.filter(o => o.status === 'delivered');
+      const sales = del.reduce((a, o) => a + (o.items_total || 0), 0);
+      const owe = del.filter(o => !o.commission_settled).reduce((a, o) => a + (o.commission || 0), 0);
+      const rate = s.rating_count > 0 ? (s.rating_sum / s.rating_count).toFixed(1) : '';
+      const ph = s.phone ? A.showPhone(s.phone) : '';
+      const cats = m.cats || [], prods = m.prods || [];
+      const na = prods.filter(p => p.available === false).length;
+      const groups = cats.map(c => [c.name, prods.filter(p => p.category_id === c.id)]);
+      const loose = prods.filter(p => !cats.some(c => c.id === p.category_id));
+      if (loose.length) groups.push(['بدون قسم', loose]);
+      const row = (ic, lbl, val) => '<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line)"><span class="ico">' + I(ic, 19, '#0B7F7B') + '</span><span class="grow small muted">' + lbl + '</span><b style="text-align:left">' + val + '</b></div>';
+      const qa = (href, ic, t, ext) => '<a href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + ' style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--navy);font-weight:600;font-size:13px"><span style="width:56px;height:56px;border-radius:50%;background:#fff;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center">' + I(ic, 22, '#0B7F7B') + '</span>' + t + '</a>';
+      const tile = (n, t, bg, fg) => '<div class="tile" style="background:' + bg + ';color:' + fg + '"><b class="num" style="font-size:24px">' + n + '</b><span class="small" style="opacity:.85">' + t + '</span></div>';
+      box.innerHTML =
+        '<div style="position:relative;height:190px;background:#0F2A44 ' + (s.cover_url ? 'url(\'' + esc(s.cover_url) + '\') center/cover' : '') + ';overflow:hidden">' +
+        (s.cover_url ? '' : '<div class="watermark" style="top:-50px;left:-70px;opacity:.18">' + LOGO(260, '#1BB5B0', '#fff', '#1BB5B0') + '</div>') +
+        '<button class="icon-btn" id="x" aria-label="رجوع" style="position:absolute;top:16px;right:16px;background:rgba(255,255,255,.92)">' + I('back', 20, '#0F2A44', 2.4) + '</button>' +
+        '<span class="pill" style="position:absolute;top:22px;left:16px;background:' + st[1] + ';color:' + st[2] + '">' + st[0] + '</span></div>' +
+        '<div class="pad" style="margin-top:-44px;position:relative">' +
+        '<div class="row" style="align-items:flex-start;gap:14px">' + '<span style="border-radius:24px;box-shadow:0 0 0 5px var(--sand2);display:inline-flex;flex:none">' + A.logoBox(s, 88, 24) + '</span>' +
+        '<span class="grow" style="margin-top:52px"><h1 class="t t2" style="margin:0">' + esc(s.name) + '</h1><span class="small muted">' + (A.TYPES[s.type] || '') + ' · من ' + A.dayLabel(s.created_at) + (rate ? ' · ' + I('star', 14, '#C2410C') + ' <span class="num">' + rate + '</span>' : '') + '</span></span></div>' +
+        '<div class="row mt2" style="gap:8px">' + (ph ? qa('tel:+' + s.phone, 'phone', 'اتصال') + qa('https://wa.me/' + s.phone, 'chat', 'واتساب', true) : '') + (s.lat ? qa('https://www.google.com/maps?q=' + s.lat + ',' + s.lng, 'map', 'مكانه', true) : '') + '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" class="mt2">' + tile(fmt(ords.length), 'طلب كله', '#1BB5B0', '#0F2A44') + tile(fmt(del.length), 'انسلّم', '#0F2A44', '#fff') + tile(fmt(sales), 'مبيعات (د.ع)', '#fff', '#0F2A44') + tile(fmt(owe), 'عليه عمولة (د.ع)', owe ? '#FDEEE6' : '#fff', owe ? '#C2410C' : '#0F2A44') + '</div>' +
+        '<h2 class="t t3 mt2">معلومات المحل</h2><div class="card mt" style="padding:2px 16px">' +
+        row('user', 'صاحب المحل', esc(s.owner_name || '—')) +
+        row('phone', 'الهاتف', ph ? '<span class="num" dir="ltr">' + esc(ph) + '</span>' : '—') +
+        row('clock', 'الدوام', s.open_time ? t12(s.open_time) + ' إلى ' + t12(s.close_time) : '—') +
+        row('check', 'الأيام', (s.open_days || []).length === 7 ? 'كل يوم' : ((s.open_days || []).slice().sort().map(d => DAY_T[d]).join(' ') || '—')) +
+        row('fork', 'وقت التجهيز', '<span class="num">' + (s.prep_minutes || 15) + '</span> دقيقة') +
+        row('target', 'هسه', s.is_open ? '<span style="color:#0B7F7B">مفتوح</span>' : '<span style="color:#C2410C">مسدود</span>') +
+        row('pin', 'الموقع', s.lat ? '<span style="color:#0B7F7B">محدد ✓</span>' : '<span style="color:#C2410C">ما محدد</span>') +
+        '<label class="row" style="padding:12px 0"><span class="ico">' + I('grid', 19, '#0B7F7B') + '</span><span class="grow small muted">الترتيب بالرئيسية<br><span class="tiny">أصغر رقم يطلع أول</span></span><span class="field" style="height:44px;width:90px"><input id="so" type="number" inputmode="numeric" value="' + (s.sort || 0) + '" style="text-align:center"></span></label></div>' +
+        '<div class="col mt" style="gap:8px">' + (s.status === 'pending' ? '<button class="btn" data-s="active">وافق وفعّل المحل</button><button class="btn ghost" data-s="rejected">ارفض</button>'
+          : s.status === 'active' ? '<button class="btn red" data-s="suspended">أوقف المحل</button>' : '<button class="btn" data-s="active">فعّل المحل</button>') + '</div>' +
+        '<h2 class="t t3 mt2 row between"><span>المنيو</span><span class="small muted"><span class="num">' + prods.length + '</span> أكلة' + (na ? ' · <span class="num">' + na + '</span> خلصان' : '') + '</span></h2>' +
+        (prods.length ? groups.filter(g => g[1].length).map(([cn, ps]) => '<p class="lbl mt" style="font-weight:700;color:var(--navy)">' + esc(cn) + ' <span class="muted num">' + ps.length + '</span></p><div class="card" style="padding:2px 14px">' +
+          ps.map(p => '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);' + (p.available === false ? 'opacity:.5' : '') + '"><span class="photo" style="width:52px;height:52px;border-radius:14px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 20, '#0B7F7B')) + '</span>' +
+            '<span class="grow"><b>' + esc(p.name) + '</b>' + (p.description ? '<br><span class="tiny muted">' + esc(String(p.description).slice(0, 70)) + '</span>' : '') + (p.available === false ? '<br><span class="tiny" style="color:#C2410C">خلصان</span>' : '') + '</span><b class="num" style="white-space:nowrap">' + fmt(p.price) + '</b></div>').join('') + '</div>').join('')
+          : '<div class="card mt" style="text-align:center"><p class="muted">صاحب المحل بعده ما ضاف المنيو</p></div>') +
+        '</div>';
+      A.$('#x', box).onclick = close;
+      A.$('#so', box).onchange = async e => { try { await A.api.setShop(s.id, s.status, Number(e.target.value) || 0); A.toast('انحفظ الترتيب'); onChange && onChange() } catch (er) { A.fail(er) } };
+      A.$$('[data-s]', box).forEach(b => b.onclick = async () => {
+        const to = b.dataset.s;
+        if (to !== 'active' && !(await A.ask(to === 'rejected' ? 'ترفض المحل؟' : 'توقف المحل؟', 'ما يطلع للزبائن', to === 'rejected' ? 'ارفض' : 'أوقفه', true))) return;
+        try { await A.api.setShop(s.id, to); A.toast(to === 'active' ? 'تفعّل المحل' : 'انحفظ'); onChange && onChange(); draw() } catch (e) { A.fail(e) }
+      });
+    };
+    await draw();
+  }
+
   // ───────── الناس ─────────
   A.route('/a/people', async () => {
     if (!ensureAdmin()) return;
@@ -94,10 +159,10 @@
           '<h2 class="t t3 mt2">كل السواق</h2><div class="card mt" style="padding:4px 16px">' + (drivers.filter(d => d.status !== 'pending').map(d => '<div class="row" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span class="photo" style="width:44px;height:44px;border-radius:50%;flex:none;' + (d.photo_url ? 'background-image:url(\'' + esc(d.photo_url) + '\')' : '') + '"></span><span class="grow"><b>' + esc(d.full_name) + '</b><br><span class="tiny muted">' + ({ active: 'مفعّل', rejected: 'مرفوض', suspended: 'موقوف' })[d.status] + ' · <span class="num">' + esc(A.showPhone(d.profiles && d.profiles.phone)) + '</span></span></span>' +
             '<span class="pill ' + (d.online ? 'tq' : 'sand') + '">' + (d.online ? 'شغّال' : 'طافي') + '</span><button class="icon-btn" data-dm="' + d.id + '" aria-label="خيارات">' + I('gear', 18) + '</button></div>').join('') || '<p class="small muted">ماكو سواق بعد</p>') + '</div>';
       } else {
-        body = (pendS.length ? '<h2 class="t t3 mt2">ينتظر موافقتك</h2>' + pendS.map(s => '<div class="card mt"><div class="row">' + A.logoBox(s, 56, 16) + '<span class="grow"><b>' + esc(s.name) + '</b><br><span class="small muted">' + A.TYPES[s.type] + ' · ' + esc(s.owner_name || '') + ' · <span class="num">' + esc(A.showPhone(s.phone)) + '</span></span></span><a class="icon-btn" href="tel:' + esc(A.showPhone(s.phone)) + '">' + I('phone', 18, '#0B7F7B') + '</a></div>' +
+        body = (pendS.length ? '<h2 class="t t3 mt2">ينتظر موافقتك</h2>' + pendS.map(s => '<div class="card mt"><button type="button" class="row" data-sd="' + s.id + '" style="width:100%;border:0;background:none;padding:0;text-align:right;color:inherit">' + A.logoBox(s, 56, 16) + '<span class="grow"><b>' + esc(s.name) + '</b><br><span class="small muted">' + A.TYPES[s.type] + ' · ' + esc(s.owner_name || '') + ' · <span class="num">' + esc(A.showPhone(s.phone)) + '</span></span></span>' + I('chev', 20, '#9FB3C4', 2.4) + '</button>' +
           (s.lat ? '<a class="btn ghost sm mt" target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + s.lat + ',' + s.lng + '">' + I('map', 16) + 'مكانه على الخريطة</a>' : '') +
           '<div class="col mt" style="gap:8px"><button class="btn" data-acs="' + s.id + '">وافق وفعّل المحل</button><button class="btn ghost" data-rjs="' + s.id + '">ارفض</button></div></div>').join('') : '') +
-          '<h2 class="t t3 mt2">كل المحلات</h2><div class="card mt" style="padding:4px 16px">' + (shops.filter(s => s.status !== 'pending').map(s => '<div class="row" style="padding:10px 0;border-bottom:1px solid #F0EBE1">' + A.logoBox(s, 44, 12) + '<span class="grow"><b>' + esc(s.name) + '</b><br><span class="tiny muted">' + ({ active: 'مفعّل', rejected: 'مرفوض', suspended: 'موقوف' })[s.status] + ' · الترتيب <span class="num">' + s.sort + '</span></span></span><span class="pill ' + (s.is_open ? 'tq' : 'sand') + '">' + (s.is_open ? 'مفتوح' : 'مسدود') + '</span><button class="icon-btn" data-sm="' + s.id + '" aria-label="خيارات">' + I('gear', 18) + '</button></div>').join('') || '<p class="small muted">ماكو محلات بعد</p>') + '</div>';
+          '<h2 class="t t3 mt2">كل المحلات</h2><div class="card mt" style="padding:4px 16px">' + (shops.filter(s => s.status !== 'pending').map(s => '<button type="button" class="row" data-sd="' + s.id + '" style="width:100%;border:0;background:none;text-align:right;color:inherit;padding:10px 0;border-bottom:1px solid #F0EBE1">' + A.logoBox(s, 44, 12) + '<span class="grow"><b>' + esc(s.name) + '</b><br><span class="tiny muted">' + ({ active: 'مفعّل', rejected: 'مرفوض', suspended: 'موقوف' })[s.status] + ' · الترتيب <span class="num">' + s.sort + '</span></span></span><span class="pill ' + (s.is_open ? 'tq' : 'sand') + '">' + (s.is_open ? 'مفتوح' : 'مسدود') + '</span>' + I('chev', 20, '#9FB3C4', 2.4) + '</button>').join('') || '<p class="small muted">ماكو محلات بعد</p>') + '</div>';
       }
       A.$('#app .page').innerHTML = head('الناس') + '<div class="row pad" style="gap:8px;margin-top:14px"><button class="chip' + (tab === 'drivers' ? ' on' : '') + '" data-t="drivers">السواق <span class="num">' + drivers.length + '</span>' + (pendD.length ? ' · <span class="num">' + pendD.length + '</span> جديد' : '') + '</button><button class="chip' + (tab === 'shops' ? ' on' : '') + '" data-t="shops">المحلات <span class="num">' + shops.length + '</span>' + (pendS.length ? ' · <span class="num">' + pendS.length + '</span> جديد' : '') + '</button></div><div class="pad">' + body + '</div>';
       A.$$('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; draw() });
@@ -107,10 +172,7 @@
       A.$$('[data-acs]').forEach(b => b.onclick = async () => { try { await A.api.setShop(b.dataset.acs, 'active'); A.toast('تفعّل المحل'); draw() } catch (e) { A.fail(e) } });
       A.$$('[data-rjs]').forEach(b => b.onclick = async () => { if (!(await A.ask('ترفض المحل؟', '', 'ارفض', true))) return; try { await A.api.setShop(b.dataset.rjs, 'rejected'); draw() } catch (e) { A.fail(e) } });
       A.$$('[data-dm]').forEach(b => b.onclick = () => { const d = drivers.find(x => x.id === b.dataset.dm); A.sheet('<h2 class="t t2">' + esc(d.full_name) + '</h2><div class="col mt">' + (d.status === 'active' ? '<button class="btn red" data-s="suspended">أوقفه</button>' : '<button class="btn" data-s="active">فعّله</button>') + '</div>', (el, close) => { A.$('[data-s]', el).onclick = async () => { try { await A.api.setDriver(d.id, A.$('[data-s]', el).dataset.s); close(); draw() } catch (e) { A.fail(e) } } }) });
-      A.$$('[data-sm]').forEach(b => b.onclick = () => { const s = shops.find(x => x.id === b.dataset.sm); A.sheet('<h2 class="t t2">' + esc(s.name) + '</h2><p class="lbl mt">الترتيب بالرئيسية (أصغر رقم يطلع أول)</p><label class="field"><input id="so" type="number" inputmode="numeric" value="' + s.sort + '"></label><div class="col mt"><button class="btn" id="sv">احفظ الترتيب</button>' + (s.status === 'active' ? '<button class="btn red" data-s="suspended">أوقف المحل</button>' : '<button class="btn line" data-s="active">فعّل المحل</button>') + '</div>', (el, close) => {
-        A.$('#sv', el).onclick = async () => { try { await A.api.setShop(s.id, s.status, Number(A.$('#so', el).value) || 0); close(); draw() } catch (e) { A.fail(e) } };
-        A.$('[data-s]', el).onclick = async () => { try { await A.api.setShop(s.id, A.$('[data-s]', el).dataset.s); close(); draw() } catch (e) { A.fail(e) } };
-      }) });
+      A.$$('[data-sd]').forEach(b => b.onclick = () => shopDetails(b.dataset.sd, () => draw().catch(() => { })));
     };
     await draw();
   });
