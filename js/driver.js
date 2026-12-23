@@ -21,7 +21,7 @@
     if (offOff) return;
     offOff = A.api.watch('order_offers', null, p => { if (p.eventType !== 'DELETE' && p.new && p.new.order_id) consider(p.new); if (A.drvRefresh) A.drvRefresh() });
     const poll = async () => { try { const l = await A.api.offers(); const f = l.find(x => !skip.has(x.order_id)); if (f) consider(f); if (A.drvRefresh) A.drvRefresh() } catch (e) { } };
-    poll(); pollT = setInterval(poll, 15000);
+    poll(); pollT = setInterval(poll, 6000);
     const ping = async () => { try { myPos = await A.myLocation(); await A.api.ping(myPos[0], myPos[1]) } catch (e) { } };
     ping(); pingT = setInterval(ping, 60000);
   }
@@ -36,7 +36,9 @@
 
   function showRing(f) {
     ringOn = f.order_id; A.Ring.start();
-    let left = 25;
+    const turn = A.offerTurn(f, S.driver && S.driver.id);
+    const total = turn ? Math.max(1, Math.min(20, Math.ceil((turn.end - Date.now()) / 1000))) : 25;
+    let left = total;
     const dShop = myPos && f.shop_lat ? A.distM(myPos[0], myPos[1], f.shop_lat, f.shop_lng) : null;
     const dCust = f.shop_lat ? A.distM(f.shop_lat, f.shop_lng, f.addr_lat, f.addr_lng) : null;
     const readyIn = f.ready_by ? Math.max(0, Math.round((new Date(f.ready_by).getTime() - Date.now()) / 6e4)) : null;
@@ -44,9 +46,9 @@
     const ov = A.overlay(
       '<div style="min-height:100%;background:#0F2A44;color:#fff;padding:16px 20px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;position:relative;overflow:hidden">' +
       '<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;opacity:.12" aria-hidden="true"><g stroke="#1BB5B0" stroke-width="2" fill="none"><path d="M-10 200C80 180 140 260 230 240S360 190 400 210"/><path d="M60 0L120 844M300 0L250 844M0 520H390M0 690H390"/></g></svg>' +
-      '<div class="row between" style="position:relative"><button class="icon-btn glass" id="mu" aria-label="سكّت الرنة">' + I('mute', 22, '#fff') + '</button><span class="pill tq" style="height:36px;font-size:14px">' + I('scooter', 16, '#0F2A44') + 'مشوار جديد</span></div>' +
+      '<div class="row between" style="position:relative"><button class="icon-btn glass" id="mu" aria-label="سكّت الرنة">' + I('mute', 22, '#fff') + '</button>' + (turn ? '<span class="pill" style="height:36px;font-size:14px;background:#C9A227;color:#0F2A44">🔒 دورك — إلك انت بس</span>' : '<span class="pill tq" style="height:36px;font-size:14px">' + I('scooter', 16, '#0F2A44') + 'مشوار جديد</span>') + '</div>' +
       '<div class="row between" style="position:relative;align-items:flex-end"><div><p class="small" style="margin:0;color:#B9CCDB">أجرتك</p><p class="t num" style="font-size:76px;line-height:1;color:#1BB5B0;margin:0">' + fmt(f.delivery_fee) + '</p><p class="small" style="margin:4px 0 0;color:#B9CCDB">دينار · كلها إلك</p></div>' +
-      '<div style="position:relative;width:74px;height:74px"><svg viewBox="0 0 70 70" width="74" height="74"><circle cx="35" cy="35" r="30" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="6"/><circle id="rc" cx="35" cy="35" r="30" fill="none" stroke="#1BB5B0" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="0" transform="rotate(-90 35 35)" style="transition:stroke-dashoffset 1s linear"/></svg><span style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><b class="t num" id="sc" style="font-size:24px">25</b><span class="tiny" style="color:#B9CCDB">ثانية</span></span></div></div>' +
+      '<div style="position:relative;width:74px;height:74px"><svg viewBox="0 0 70 70" width="74" height="74"><circle cx="35" cy="35" r="30" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="6"/><circle id="rc" cx="35" cy="35" r="30" fill="none" stroke="#1BB5B0" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="0" transform="rotate(-90 35 35)" style="transition:stroke-dashoffset 1s linear"/></svg><span style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><b class="t num" id="sc" style="font-size:24px">' + total + '</b><span class="tiny" style="color:#B9CCDB">ثانية</span></span></div></div>' +
       '<div style="position:relative;border-radius:24px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);padding:18px">' +
       '<div class="row" style="align-items:flex-start"><span class="ico" style="background:#1BB5B0">' + I('shop', 22, '#0F2A44') + '</span><span class="grow"><span class="small" style="color:#B9CCDB">استلم من' + (dShop != null ? ' · <span class="num">' + A.km(dShop) + '</span> منك' : '') + '</span><br><b class="t" style="font-size:22px">' + esc(f.shop_name) + '</b>' + (readyIn != null ? '<br><span class="small" style="color:#B9CCDB">' + (readyIn ? 'يجهز بعد <span class="num">' + readyIn + '</span> دقايق' : 'جاهز هسه') + '</span>' : '') + '</span></div>' +
       '<div style="width:2px;height:22px;margin:4px 19px;background:repeating-linear-gradient(#1BB5B0 0 4px,transparent 4px 8px)"></div>' +
@@ -59,11 +61,11 @@
     const close = () => { clearInterval(t); A.Ring.stop(); ov.remove(); ringOn = null };
     const t = setInterval(() => {
       left--; A.$('#sc', ov).textContent = Math.max(0, left);
-      A.$('#rc', ov).setAttribute('stroke-dashoffset', String(C * (1 - left / 25)));
+      A.$('#rc', ov).setAttribute('stroke-dashoffset', String(C * (1 - left / total)));
       if (left <= 0) { skipIt(f.order_id); close() }
     }, 1000);
     A.$('#mu', ov).onclick = () => { muted = !muted; if (muted) A.Ring.stop(); else A.Ring.start(); A.$('#mu', ov).innerHTML = I(muted ? 'sound' : 'mute', 22, '#fff') };
-    A.$('#no', ov).onclick = () => { skipIt(f.order_id); close() };
+    A.$('#no', ov).onclick = () => { skipIt(f.order_id); close(); if (turn) A.api.queuePass(f.order_id).catch(() => { }) };
     A.swipe(A.$('.swipe', ov), async () => {
       try { await A.api.claim(f.order_id); close(); A.go('/d/trip/' + f.order_id) }
       catch (e) { skipIt(f.order_id); close(); throw e }
@@ -74,7 +76,7 @@
   function hdr(title, extra) {
     const d = S.driver;
     return '<div class="hdr-navy" style="padding-bottom:' + (extra ? '24px' : '70px') + '"><svg viewBox="0 0 390 236" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:.16" aria-hidden="true"><g stroke="#1BB5B0" stroke-width="2" fill="none"><path d="M-10 80C80 60 140 130 230 110S360 60 400 80"/><path d="M40 0L100 236M320 0L250 236M0 180H390"/></g></svg>' +
-      '<div class="row between" style="position:relative"><span><span class="small muted">' + title + '</span><span class="t t2" style="display:block">هلا ' + esc((d.full_name || '').split(' ')[0]) + '</span></span>' +
+      '<div class="row between" style="position:relative"><span><span class="small muted">' + title + '</span><span class="t t2" style="display:block">هلا ' + esc((d.full_name || '').split(' ')[0]) + ' <span style="font-size:18px">' + (A.LEVELS[d.level] || A.LEVELS.bronze).e + '</span></span></span>' +
       '<button id="on" class="pill" style="border:0;height:40px;padding:0 16px;font-size:15px;' + (d.online ? 'background:#1BB5B0;color:#0F2A44' : 'background:rgba(255,255,255,.12);color:#fff') + '">' + (d.online ? '● شغّال' : '○ طافي') + '</button></div>' + (extra || '') + '</div>';
   }
   function bindOn(root) {
@@ -99,7 +101,7 @@
         (trip ? '<a href="#/d/trip/' + trip.id + '" class="card row mt" style="background:#1BB5B0;text-decoration:none;color:#0F2A44;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="ico" style="background:#0F2A44;width:52px;height:52px">' + I('scooter', 26, '#1BB5B0') + '</span><span class="grow"><b class="t t3">مشوارك الحالي</b><br><span class="small">' + esc(trip.shops && trip.shops.name || '') + ' · ' + A.STATUS[trip.status] + '</span></span>' + I('chev', 22, '#0F2A44', 2.6) + '</a>' : '') +
         (!S.driver.online ? '<div class="empty">' + I('moto', 60, '#9FB3C4', 1.6) + '<p class="t t3">انت طافي</p><p class="small">شغّل حتى توصلك المشاوير</p><button class="btn" id="on2" style="width:auto;display:inline-flex;margin-top:10px">شغّلني</button></div>'
           : '<h2 class="t t3 mt2">مشاوير متاحة</h2>' + (offers.length ? '<div class="col mt" style="gap:12px">' + offers.map(f => '<div class="card"><div class="row between"><span><b class="t t3">' + esc(f.shop_name) + '</b><br><span class="small muted">لـ ' + esc(f.addr_label || 'بيت الزبون') + (f.shop_lat ? ' · <span class="num">' + A.km(A.distM(f.shop_lat, f.shop_lng, f.addr_lat, f.addr_lng)) + '</span>' : '') + '</span></span><span style="text-align:left"><span class="small muted">أجرتك</span><br><b class="t num" style="font-size:24px;color:#0B7F7B">' + fmt(f.delivery_fee) + '</b></span></div>' +
-            '<div class="row mt" style="gap:8px"><span class="pill sand">تستلم <span class="num">' + fmt(f.total) + '</span></span><span class="pill sand"><span class="num">' + f.items_count + '</span> أغراض</span></div>' + (trip ? '' : '<button class="btn navy mt" data-take="' + f.order_id + '">آخذه</button>') + '</div>').join('') + '</div>'
+            '<div class="row mt" style="gap:8px;flex-wrap:wrap"><span class="pill sand">تستلم <span class="num">' + fmt(f.total) + '</span></span><span class="pill sand"><span class="num">' + f.items_count + '</span> أغراض</span>' + (A.offerTurn(f, S.driver.id) ? '<span class="pill" style="background:#FBF3D9;color:#8A6A10">🔒 دورك</span>' : '') + '</div>' + (trip ? '' : '<button class="btn navy mt" data-take="' + f.order_id + '">آخذه</button>') + '</div>').join('') + '</div>'
             : '<div class="empty">' + LOGO(70, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو مشاوير هسه</p><p class="small">من يجي مشوار، الموبايل يرن</p></div>')) + '</div>';
       bindOn(root);
       const on2 = A.$('#on2', root); if (on2) on2.onclick = () => A.$('#on', root).click();
@@ -133,7 +135,7 @@
         step(1, !picked, picked, 'استلم من ' + esc(sh.name || 'المحل'), o.status === 'accepted' ? 'بعده يتجهّز' : o.status === 'ready' ? 'جاهز، تگدر تستلمه' : 'استلمته', sh.phone, sh.lat, sh.lng) +
         step(2, picked, false, 'وصّل لـ ' + esc(o.customer_name || 'الزبون'), esc(o.addr_landmark || o.addr_label || ''), o.customer_phone, o.addr_lat, o.addr_lng) +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="tile" style="background:#0F2A44;color:#fff"><span class="small" style="color:#B9CCDB">استلم من الزبون (كاش)</span><b class="num">' + fmt(o.total) + '</b></div><div class="tile" style="background:#1BB5B0"><span class="small">أجرتك</span><b class="num">' + fmt(o.delivery_fee) + '</b></div></div>' +
-        '<div class="card"><p class="lbl">الأغراض</p>' + (o.order_items || []).map(i => '<div class="row" style="padding:3px 0"><span class="num" style="flex:none;width:26px;height:26px;border-radius:8px;background:#F4F1EA;display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span>' + A.itemName(i) + '</div>').join('') + (o.note ? '<p class="small muted" style="margin:6px 0 0">ملاحظة: ' + esc(o.note) + '</p>' : '') + '</div>' +
+        '<div class="card"><p class="lbl">الأغراض</p>' + A.liveItems(o).map(i => '<div class="row" style="padding:3px 0"><span class="num" style="flex:none;width:26px;height:26px;border-radius:8px;background:#F4F1EA;display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span>' + A.itemName(i) + '</div>').join('') + (o.note ? '<p class="small muted" style="margin:6px 0 0">ملاحظة: ' + esc(o.note) + '</p>' : '') + '</div>' +
         (picked ? '<button class="btn" id="dv" style="height:64px">' + I('cam', 22, '#fff') + 'وصلت — صوّر الطلب وسلّمه</button><p class="tiny muted" style="text-align:center;margin:0">صوّر الطلب عند الباب بس، بدون أشخاص</p>'
           : '<button class="btn navy" id="pk" style="height:64px">' + I('bag', 22, '#1BB5B0') + 'استلمت الطلب من المحل</button>') + '</div></div>';
       const root = A.$('#app');
@@ -156,7 +158,15 @@
     };
     await draw();
     A.myLocation().then(p => { myPos = p; A.api.ping(p[0], p[1]).catch(() => { }) }).catch(() => { });
-    const un = A.api.watch('orders', 'id=eq.' + id, p => { const prev = o.status; o = Object.assign(o, p.new); if (prev !== o.status) draw() });
+    const un = A.api.watch('orders', 'id=eq.' + id, async p => {
+      const prev = o.status, pc = o.changed_at;
+      if (p.new && p.new.changed_at && p.new.changed_at !== pc) {
+        try { const n = await A.api.orderById(id); if (n) o = Object.assign(o, n) } catch (e) { o = Object.assign(o, p.new) }
+        A.toast('المحل عدّل الطلب — المبلغ صار ' + A.fmt(o.total)); try { navigator.vibrate && navigator.vibrate([200, 100, 200]) } catch (e) { }
+        return draw();
+      }
+      o = Object.assign(o, p.new); if (prev !== o.status) draw();
+    });
     A.onLeave(un);
   });
 
@@ -185,6 +195,18 @@
     draw();
   });
 
+  // ───────── المستوى ─────────
+  function levelCard(k) {
+    const v = A.LEVELS[k.level] || A.LEVELS.bronze;
+    const next = k.level === 'gold' ? 'انت بأعلى مستوى — الطلب يوصلك قبل غيرك 👌'
+      : k.level === 'silver' ? 'حتى تصير ذهبي: <span class="num">10</span> توصيلات بالشهر، وتكمّل طلباتك، وتقييمك <span class="num">4.5</span> أو أكثر'
+      : 'حتى تصير فضي: <span class="num">3</span> توصيلات بالشهر، وتقييمك <span class="num">4</span> أو أكثر';
+    const tile = (val, t) => '<div style="flex:1;text-align:center;background:#fff;border-radius:16px;padding:10px 4px"><b class="t num" style="font-size:22px">' + val + '</b><br><span class="tiny muted">' + t + '</span></div>';
+    return '<div class="card" style="background:' + v.bg + ';box-shadow:none"><div class="row"><span style="font-size:34px;line-height:1">' + v.e + '</span><span class="grow"><span class="small muted">مستواك</span><br><b class="t t2" style="color:' + v.c + '">' + v.t + '</b></span></div>' +
+      '<div class="row mt" style="gap:8px">' + tile(k.ratings ? String(k.rating) : '—', 'تقييمك' + (k.ratings ? ' (<span class="num">' + k.ratings + '</span>)' : '')) + tile(k.deliveries30, 'توصيلة بالشهر') + tile(k.completion + '%', 'كمّلتها') + '</div>' +
+      '<p class="small mt" style="margin-bottom:0">' + next + '</p><p class="tiny muted" style="margin:4px 0 0">الطلب الجديد يروح أول للذهبي، بعدين الفضي، بعدين البرونزي</p></div>';
+  }
+
   // ───────── حسابي ─────────
   A.route('/d/account', async () => {
     if (!(await ensureDriver())) return;
@@ -196,11 +218,13 @@
       '<span class="grow"><span class="t t2" style="display:block">' + esc(d.full_name) + '</span><span class="num muted">' + esc(A.showPhone(p.phone)) + '</span></span><span class="pill" style="background:rgba(255,255,255,.12);color:#fff;height:34px">' + I(d.vehicle === 'car' ? 'car' : 'moto', 18, '#1BB5B0') + (d.vehicle === 'car' ? 'سيارة' : 'ماطور') + '</span></div></div>' +
       '<div class="pad col" style="gap:14px;margin-top:-62px;position:relative">' +
       '<div class="row" style="height:100px;border-radius:26px;background:' + (d.online ? '#1BB5B0' : '#F4F1EA') + ';padding:0 20px;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="grow"><span class="t t2" style="display:block">' + (d.online ? 'شغّال' : 'طافي') + '</span><span class="small" style="font-weight:500">' + (d.online ? 'المشاوير توصلك هسه' : 'ما توصلك مشاوير') + '</span></span><button class="sw' + (d.online ? ' on' : '') + '" id="on" aria-label="شغّال" aria-pressed="' + d.online + '"><i>' + (d.online ? I('check', 18, '#0B7F7B', 3) : '') + '</i></button></div>' +
+      '<div id="lvl"></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + month.length + '</b><br><span class="small muted">توصيلة هذا الشهر</span></div><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + days + '</b><br><span class="small muted">يوم شغل</span></div></div>' +
       '<div class="card"><div class="row">' + I('doc', 20, '#0B7F7B') + '<b class="grow">أوراقي</b><span class="pill tq">كلها تمام</span></div>' + ['الهوية', 'بطاقة السكن', d.vehicle === 'car' ? 'صورة السيارة' : 'صورة الماطور'].map(t => '<div class="row" style="height:40px;border-bottom:1px solid #F0EBE1"><span style="width:26px;height:26px;border-radius:50%;background:#E3F6F4;display:flex;align-items:center;justify-content:center">' + I('check', 14, '#0B7F7B', 3) + '</span><span class="grow">' + t + '</span><span class="small" style="color:#0B7F7B;font-weight:600">مقبولة</span></div>').join('') + '</div>' +
       '<div class="card" style="padding:4px 18px"><button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">اطلب كزبون</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><b class="grow">اطلع من الحساب</b></button></div></div>', 'driver');
     A.$('#on', root).onclick = async () => { try { await A.api.setOnline(!d.online); d.online = !d.online; d.online ? startWatch() : stopWatch(); A.render() } catch (e) { A.fail(e) } };
+    A.api.driverStats().then(k => { S.driver.level = k.level; const box = A.$('#lvl', root); if (box) box.innerHTML = levelCard(k) }).catch(() => { });
     A.$('#cust', root).onclick = () => { stopWatch(); A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = async () => { try { if (d.online) await A.api.setOnline(false) } catch (e) { } stopWatch(); A.logout() };
   });

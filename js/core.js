@@ -125,17 +125,25 @@
     async quote(shopId, items, lat, lng) { return q(sb.rpc('quote_order', { p_shop: shopId, p_items: items, p_lat: lat, p_lng: lng })) },
     async placeOrder(shopId, items, addr, note) { return q(sb.rpc('place_order', { p_shop: shopId, p_items: items, p_address: addr, p_note: note || null })) },
     async myOrders() { const u = await Real.session(); return q(sb.from('orders').select('*, shops(name,logo_url), order_items(*)').eq('customer_id', u.id).order('created_at', { ascending: false }).limit(60)) },
-    async orderById(id) { return q(sb.from('orders').select('*, shops(name,logo_url,phone,lat,lng), order_items(*)').eq('id', id).maybeSingle()) },
+    async orderById(id) { return q(sb.from('orders').select('*, shops(name,logo_url,phone,lat,lng), order_items(*), order_asks(*)').eq('id', id).maybeSingle()) },
     async cancelOrder(id) { return q(sb.rpc('customer_cancel', { p_order: id })) },
     async rate(id, n) { return q(sb.rpc('rate_order', { p_order: id, p_stars: n })) },
     async contacts(id) { return q(sb.rpc('order_contacts', { p_order: id })) },
+    // تعديل الطلب قبل ما يطلع: «خلصت؟» والبديل والإضافة
+    async itemCheck(id, on) { return q(sb.rpc('shop_item_check', { p_item: id, p_on: on })) },
+    async itemQty(id, qty) { return q(sb.rpc('shop_item_qty', { p_item: id, p_qty: qty })) },
+    async itemAsk(id, msg, alt, qty, opts) { return q(sb.rpc('shop_item_ask', { p_item: id, p_msg: msg || null, p_alt: alt || null, p_alt_qty: qty || 1, p_alt_opts: opts || [] })) },
+    async addPropose(orderId, d) { return q(sb.rpc('shop_add_propose', { p_order: orderId, p_prod: d.prod || null, p_qty: d.qty || 1, p_opts: d.opts || [], p_msg: d.msg || null, p_name: d.name || null, p_price: d.price || null })) },
+    async askCancel(id) { return q(sb.rpc('shop_ask_cancel', { p_ask: id })) },
+    async askAnswer(id, choice, reply) { return q(sb.rpc('cust_ask_answer', { p_ask: id, p_choice: choice, p_reply: reply || null })) },
+    async custAdd(orderId, prod, qty, opts) { return q(sb.rpc('cust_item_add', { p_order: orderId, p_prod: prod, p_qty: qty, p_opts: opts || [] })) },
     // المحل
     async myShop() { const u = await Real.session(); return q(sb.from('shops').select('*').eq('owner_id', u.id).order('created_at').limit(1).maybeSingle()) },
     async createShop(d) { const u = await Real.session(); return q(sb.from('shops').insert(Object.assign({ owner_id: u.id }, d)).select().single()) },
     async updateShop(id, patch) { return q(sb.from('shops').update(patch).eq('id', id).select().single()) },
     async shopOrders(shopId, days) {
       const since = new Date(Date.now() - (days || 2) * 864e5).toISOString();
-      return q(sb.from('orders').select('*, order_items(*)').eq('shop_id', shopId).gte('created_at', since).order('created_at', { ascending: false }));
+      return q(sb.from('orders').select('*, order_items(*), order_asks(*)').eq('shop_id', shopId).gte('created_at', since).order('created_at', { ascending: false }));
     },
     async shopMoneyOrders(shopId) { return q(sb.from('orders').select('id,number,items_total,commission,commission_settled,shop_cash_paid,driver_id,delivered_at,created_at,status').eq('shop_id', shopId).eq('status', 'delivered').order('delivered_at', { ascending: false }).limit(500)) },
     async respond(id, accept, prep, reason) { return q(sb.rpc('shop_respond', { p_order: id, p_accept: accept, p_prep: prep || null, p_reason: reason || null })) },
@@ -144,7 +152,7 @@
     async saveCategory(c) { return c.id ? q(sb.from('categories').update({ name: c.name, sort: c.sort || 0 }).eq('id', c.id).select().single()) : q(sb.from('categories').insert(c).select().single()) },
     async deleteCategory(id) { return q(sb.from('categories').delete().eq('id', id)) },
     async saveProduct(p) {
-      const row = { name: p.name, price: p.price, description: p.description || null, category_id: p.category_id || null, image_url: p.image_url || null, available: p.available !== false, options: p.options || [] };
+      const row = { name: p.name, price: p.price, description: p.description || null, category_id: p.category_id || null, image_url: p.image_url || null, available: p.available !== false, options: p.options || [], hidden: !!p.hidden, was_price: p.was_price || null };
       return p.id ? q(sb.from('products').update(row).eq('id', p.id).select().single()) : q(sb.from('products').insert(Object.assign({ shop_id: p.shop_id }, row)).select().single());
     },
     async setAvailable(id, v) { return q(sb.from('products').update({ available: v }).eq('id', id)) },
@@ -156,6 +164,9 @@
     async ping(lat, lng) { return q(sb.rpc('driver_ping', { p_lat: lat, p_lng: lng })) },
     async offers() { return q(sb.from('order_offers').select('*').order('created_at')) },
     async claim(id) { return q(sb.rpc('driver_claim', { p_order: id })) },
+    async queuePass(id) { return q(sb.rpc('driver_queue_pass', { p_order: id })) },
+    async driverStats(id) { return q(sb.rpc('driver_stats', id ? { p_driver: id } : {})) },
+    async rateDriver(id, n, why) { return q(sb.rpc('rate_driver', { p_order: id, p_stars: n, p_reason: why || null })) },
     async pickup(id) { return q(sb.rpc('driver_pickup', { p_order: id })) },
     async deliver(id, photo) { return q(sb.rpc('driver_deliver', { p_order: id, p_photo: photo })) },
     async driverOrders() { const u = await Real.session(); return q(sb.from('orders').select('*, shops(name,phone,lat,lng,logo_url), order_items(*)').eq('driver_id', u.id).order('created_at', { ascending: false }).limit(300)) },
@@ -415,7 +426,72 @@
     cartSave(); return true;
   }
   function cartQtyOf(pid) { return Object.values(S.cart.items || {}).filter(i => i.id === pid).reduce((a, i) => a + i.qty, 0) }
+  // ورقة اختيار الحجم/النكهة/الإضافات والعدد — للسلة، والإضافة للطلب، والبديل
+  function optionSheet(p, o) {
+    const sel = []; let n = 1; const max = o.max || 99;
+    (p.options || []).forEach((g, gi) => { if (g.t !== 'extra' && g.items.length) sel.push([gi, 0]) });
+    sheet('<div id="os"></div>', (sh, close) => {
+      const box = sh.querySelector('#os');
+      const paint = () => {
+        const u = optUnit(p, sel);
+        box.innerHTML = (p.image_url ? '<div class="photo" style="height:170px;border-radius:20px;background-image:url(\'' + esc(p.image_url) + '\')"></div>' : '') +
+          (o.title ? '<p class="small muted" style="margin:10px 0 0">' + esc(o.title) + '</p>' : '') +
+          '<h2 class="t t2" style="margin-top:' + (o.title ? '2px' : '12px') + '">' + esc(p.name) + '</h2>' + (p.description ? '<p class="muted" style="margin:2px 0 0">' + esc(p.description) + '</p>' : '') +
+          (p.options || []).map((g, gi) => '<div class="mt2"><div class="row between"><b style="font-size:16px">' + esc(g.name) + '</b><span class="pill ' + (g.t === 'extra' ? 'sand' : 'mint') + '" style="height:28px;font-size:12px">' + (g.t === 'extra' ? 'اختياري' : 'اختار وحد') + '</span></div><div class="col" style="gap:8px;margin-top:8px">' +
+            g.items.map((it, ii) => {
+              const on = sel.some(x => x[0] === gi && x[1] === ii);
+              return '<button type="button" class="row" data-g="' + gi + '" data-i="' + ii + '" aria-pressed="' + on + '" style="width:100%;min-height:54px;border:0;border-radius:16px;padding:0 14px;gap:12px;text-align:right;color:var(--navy);background:' + (on ? '#E3F6F4' : 'var(--sand2)') + ';box-shadow:inset 0 0 0 2px ' + (on ? '#1BB5B0' : 'transparent') + '">' +
+                '<span style="width:24px;height:24px;flex:none;border-radius:' + (g.t === 'extra' ? '8px' : '50%') + ';border:2px solid ' + (on ? '#0B7F7B' : '#9FB3C4') + ';background:' + (on ? '#0B7F7B' : '#fff') + ';display:flex;align-items:center;justify-content:center">' + (on ? I('check', 14, '#fff', 3) : '') + '</span>' +
+                '<span class="grow" style="font-weight:600;font-size:15px">' + esc(it.n) + '</span><span class="small" style="color:#0B7F7B;font-weight:700">' + (g.t === 'size' ? money(it.p) : it.p ? '+<span class="num">' + fmt(it.p) + '</span>' : '') + '</span></button>';
+            }).join('') + '</div></div>').join('') +
+          '<div class="row mt2" style="gap:10px;position:sticky;bottom:0;background:#fff;padding:10px 0 4px"><div class="ctr" style="height:58px"><button data-q="-1" aria-label="نقّص">' + I('minus', 18, '#fff', 2.6) + '</button><span class="num" style="min-width:22px;text-align:center">' + n + '</span><button data-q="1" aria-label="زيد">' + I('plus', 18, '#fff', 2.6) + '</button></div>' +
+          '<button class="btn grow" id="ok" style="height:58px;justify-content:space-between;padding:0 18px"><span>' + esc(o.btn || 'أضف') + '</span><span class="num">' + fmt(u.unit * n) + ' د.ع</span></button></div>';
+        box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+          const gi = +b.dataset.g, ii = +b.dataset.i, g = p.options[gi], at = sel.findIndex(x => x[0] === gi && x[1] === ii);
+          if (g.t === 'extra') { if (at >= 0) sel.splice(at, 1); else sel.push([gi, ii]) }
+          else { for (let k = sel.length - 1; k >= 0; k--) if (sel[k][0] === gi) sel.splice(k, 1); sel.push([gi, ii]) }
+          paint();
+        });
+        box.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { n = Math.max(1, Math.min(max, n + Number(b.dataset.q))); paint() });
+        box.querySelector('#ok').onclick = () => { const v = optUnit(p, sel); if (v.missing) return toast('اختار ' + v.missing, true); close(); o.onDone(n, sel.slice(), v, p) };
+      };
+      paint();
+    });
+  }
+  // قائمة أكلات المحل بالبحث، تختار وحدة وبعدين حجمها وعددها
+  async function pickProduct(shopId, title, o) {
+    let list;
+    try { list = (await App.api.menu(shopId)).prods.filter(p => p.available && !p.hidden) } catch (e) { return fail(e) }
+    sheet('<h2 class="t t2">' + esc(title) + '</h2><label class="field mt">' + I('search', 20, '#7D8E9E') + '<input id="pq" placeholder="ابحث"></label><div id="pl" class="col mt" style="gap:8px"></div>', (el, close) => {
+      const pl = el.querySelector('#pl');
+      const paint = q => {
+        const rows = list.filter(p => !q || p.name.includes(q));
+        pl.innerHTML = rows.map(p => '<button type="button" class="row" data-pp="' + p.id + '" style="width:100%;border:0;border-radius:16px;padding:8px;background:var(--sand2);text-align:right;color:var(--navy)">' +
+          '<span class="photo" style="width:48px;height:48px;border-radius:12px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 20, '#0B7F7B')) + '</span>' +
+          '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:700">' + ((p.options || []).some(g => g.t === 'size') ? 'من ' : '') + money(p.price) + '</span></span>' + I('plus', 20, '#0B7F7B', 2.6) + '</button>').join('') || '<p class="muted small" style="text-align:center">ماكو شي بهالاسم</p>';
+        pl.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { const p = list.find(x => x.id === b.dataset.pp); close(); optionSheet(p, o) });
+      };
+      el.querySelector('#pq').oninput = e => paint(e.target.value.trim());
+      paint('');
+    });
+  }
   // سطر الأكلة بالطلبات: «بيتزا» وتحتها «وسط · دجاج · +جبن»
+  const liveItems = o => (o.order_items || []).filter(i => !i.removed);
+  // مستويات السواق
+  const LEVELS = {
+    gold: { t: 'ذهبي', c: '#B8860B', bg: '#FBF3D9', e: '🥇' },
+    silver: { t: 'فضي', c: '#5F6B78', bg: '#EEF1F4', e: '🥈' },
+    bronze: { t: 'برونزي', c: '#9A5B2E', bg: '#F6E9DE', e: '🥉' }
+  };
+  const levelPill = l => { const v = LEVELS[l] || LEVELS.bronze; return '<span class="pill" style="background:' + v.bg + ';color:' + v.c + '">' + v.e + ' ' + v.t + '</span>' };
+  // الدور: هل الطلب إلي بس هسه؟ ولحد متى (نفس حساب السيرفر offer_holder)
+  function offerTurn(f, me) {
+    if (!f || !f.queue || !f.queue.length || !f.q_until) return null;
+    const u = new Date(f.q_until).getTime(), now = Date.now();
+    const ep = now < u ? f.q_pos : f.q_pos + 1 + Math.floor((now - u) / 20000);
+    if (ep >= f.queue.length || f.queue[ep] !== me) return null;
+    return { end: u + (ep - f.q_pos) * 20000 };
+  }
   const itemName = i => esc(i.name) + (i.options ? ' <span class="small muted" style="font-weight:500">(' + esc(i.options) + ')</span>' : '');
   function cartClear() { S.cart = { shopId: null, shopName: '', items: {} }; cartSave() }
 
@@ -443,6 +519,6 @@
   window.App = {
     S, MOCK, api: Real, $, $$, esc, fmt, money, store, toast, fail, errMsg, hm, dayLabel, distM, km, STATUS, TYPES, TYPE_ICON,
     normPhone, showPhone, Ring, makeMap, loadLeaflet, myLocation, sheet, ask, overlay, swipe, swipeHTML, route, go, render, view,
-    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, cartQtyOf, optUnit, hasOpts, itemName, uploadPhoto, pickPhoto, shrink, loadMe, start
+    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, cartQtyOf, optUnit, hasOpts, itemName, optionSheet, pickProduct, liveItems, LEVELS, levelPill, offerTurn, uploadPhoto, pickPhoto, shrink, loadMe, start
   };
 })();

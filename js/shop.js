@@ -36,7 +36,7 @@
   A.stopShopWatch = () => { if (watchOff) watchOff(); watchOff = null; clearInterval(pollT) };
 
   async function showRing(id, o) {
-    if (ringing) return;
+    if (ringing || !S.shop || S.role !== 'shop') return;
     ringing = id;
     try { o = o && o.order_items ? o : await A.api.orderById(id) } catch (e) { ringing = null; return }
     if (!o || o.status !== 'pending') { ringing = null; return }
@@ -96,22 +96,104 @@
   }
 
   // ───────── الطلبات ─────────
+  // «خلصت؟» — يكتب للزبون، ويضيف بديل، أو يشيلها/ينقّص بنفسه
+  function missingSheet(o, i, done) {
+    const a0 = (o.order_asks || []).filter(a => a.item_id === i.id).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
+    let alt = null;
+    A.sheet('<p class="small muted" style="margin:0">طلب <span class="num">' + o.number + '</span></p><h2 class="t t2" style="margin-top:2px">«' + esc(i.name) + '» <span class="num">×' + i.qty + '</span></h2>' +
+      (a0 && a0.status === 'replied' ? '<div class="card flat mt"><span class="small muted">الزبون كتب</span><br><b>«' + esc(a0.reply) + '»</b></div>' : '') +
+      '<p class="muted" style="margin:8px 0 0">خلصت؟ اكتب للزبون، وإذا عندك بديل ضيفه. الزبون عنده 5 دقايق يجاوب</p>' +
+      '<textarea class="area mt" id="msg" maxlength="300" placeholder="مثلاً: خلص، تريد بداله …؟"></textarea>' +
+      '<div id="alt"></div><button type="button" class="btn line mt" id="pick">' + I('plus', 18, '#0B7F7B', 2.6) + 'ضيف بديل</button>' +
+      '<button class="btn mt" id="send">دز للزبون</button>' +
+      '<div class="row between mt"><button type="button" id="rm" style="border:0;background:none;color:#C2410C;font-weight:700;padding:8px 0">شيلها من الطلب</button>' + (i.qty > 1 ? '<button type="button" id="qt" style="border:0;background:none;color:#0B7F7B;font-weight:700;padding:8px 0">نقّص العدد</button>' : '') + '</div>', (el, close) => {
+        const paintAlt = () => {
+          A.$('#alt', el).innerHTML = alt ? '<div class="row mt" style="padding:10px 12px;border-radius:16px;background:#E3F6F4"><span class="grow"><span class="small muted">البديل</span><br><b>' + esc(alt.p.name) + '</b>' + (alt.v.label ? ' <span class="small muted">(' + esc(alt.v.label) + ')</span>' : '') + ' <span class="num">×' + alt.n + '</span> · ' + money(alt.v.unit * alt.n) + '</span><button type="button" class="icon-btn" id="ax" aria-label="شيل البديل" style="background:#fff">' + I('x', 16, '#7D8E9E', 2.4) + '</button></div>' : '';
+          A.$('#pick', el).style.display = alt ? 'none' : '';
+          const ax = A.$('#ax', el); if (ax) ax.onclick = () => { alt = null; paintAlt() };
+        };
+        A.$('#pick', el).onclick = () => A.pickProduct(S.shop.id, 'اختار البديل', { btn: 'هذا البديل', max: 20, onDone: (n, sel, v, p) => { alt = { p, n, sel, v }; paintAlt() } });
+        A.$('#send', el).onclick = async () => {
+          const msg = A.$('#msg', el).value.trim();
+          if (!msg && !alt) return A.toast('اكتب للزبون أو ضيف بديل', true);
+          const b = A.$('#send', el); b.disabled = true;
+          try { await A.api.itemAsk(i.id, msg, alt && alt.p.id, alt && alt.n, alt && alt.sel); close(); A.toast('وصل للزبون'); done && done() } catch (e) { A.fail(e); b.disabled = false }
+        };
+        A.$('#rm', el).onclick = async () => { if (!(await A.ask('تشيل «' + i.name + '» من الطلب؟', 'ينقص سعرها من المبلغ', 'إي، شيلها', true))) return; try { await A.api.itemQty(i.id, 0); close(); A.toast('انشالت'); done && done() } catch (e) { A.fail(e) } };
+        const qt = A.$('#qt', el); if (qt) qt.onclick = () => {
+          let n = i.qty - 1;
+          A.sheet('<h2 class="t t2">كم يبقى من «' + esc(i.name) + '»؟</h2><div class="row mt" style="justify-content:center"><div class="ctr" style="height:58px"><button data-q="-1" aria-label="نقّص">' + I('minus', 18, '#fff', 2.6) + '</button><span class="num" id="qv" style="min-width:26px;text-align:center">' + n + '</span><button data-q="1" aria-label="زيد">' + I('plus', 18, '#fff', 2.6) + '</button></div></div><button class="btn mt2" id="ok">خلّيها <span class="num" id="qb">' + n + '</span></button>', (e2, c2) => {
+            A.$$('[data-q]', e2).forEach(b => b.onclick = () => { n = Math.max(1, Math.min(i.qty - 1, n + Number(b.dataset.q))); A.$('#qv', e2).textContent = n; A.$('#qb', e2).textContent = n });
+            A.$('#ok', e2).onclick = async () => { try { await A.api.itemQty(i.id, n); c2(); close(); A.toast('تحدّث العدد'); done && done() } catch (e) { A.fail(e) } };
+          });
+        };
+      });
+  }
+  // المحل يضيف مادة للطلب: يكتبها باسمها وسعرها، أو يختارها من المنيو — والزبون يوافق
+  function addSheet(o, done) {
+    let q = 1;
+    const num = v => Number(String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, ''));
+    A.sheet('<h2 class="t t2">ضيف مادة لطلب <span class="num">' + o.number + '</span></h2><p class="muted" style="margin:2px 0 0">الزبون يوافق أول، وبعدين تنحسب بالمبلغ</p>' +
+      '<div class="row mt" style="gap:8px"><label class="field grow"><input id="nm" placeholder="اسم المادة" maxlength="60"></label><label class="field" style="width:120px;flex:none"><input id="pr" inputmode="numeric" placeholder="السعر" style="text-align:center"></label></div>' +
+      '<div class="row mt between"><span class="muted">العدد</span><div class="ctr"><button data-q="-1" aria-label="نقّص">' + I('minus', 18, '#fff', 2.6) + '</button><span class="num" id="qv" style="min-width:20px;text-align:center">1</span><button data-q="1" aria-label="زيد">' + I('plus', 18, '#fff', 2.6) + '</button></div></div>' +
+      '<label class="field mt"><input id="ms" placeholder="رسالة للزبون (مو ضروري)" maxlength="300"></label>' +
+      '<button class="btn mt" id="send">دز للزبون يوافق</button>' +
+      '<p class="small muted" style="text-align:center;margin:14px 0 6px">أو</p><button type="button" class="btn line" id="menu">' + I('menu', 18, '#0B7F7B') + 'اختار من المنيو</button>', (el, close) => {
+        A.$$('[data-q]', el).forEach(b => b.onclick = () => { q = Math.max(1, Math.min(20, q + Number(b.dataset.q))); A.$('#qv', el).textContent = q });
+        A.$('#send', el).onclick = async () => {
+          const name = A.$('#nm', el).value.trim(), price = num(A.$('#pr', el).value);
+          if (name.length < 2) return A.toast('اكتب اسم المادة', true);
+          if (!(price >= 250)) return A.toast('اكتب السعر', true);
+          try { await A.api.addPropose(o.id, { name, price, qty: q, msg: A.$('#ms', el).value.trim() }); close(); A.toast('وصل للزبون، ننتظر يوافق'); done && done() } catch (e) { A.fail(e) }
+        };
+        A.$('#menu', el).onclick = () => A.pickProduct(S.shop.id, 'اختار المادة', { btn: 'دز للزبون يوافق', max: 20, onDone: async (n, sel, v, p) => { try { await A.api.addPropose(o.id, { prod: p.id, qty: n, opts: sel, msg: A.$('#ms', el).value.trim() }); close(); A.toast('وصل للزبون، ننتظر يوافق'); done && done() } catch (e) { A.fail(e) } } });
+      });
+  }
+
   A.route('/s/orders', async () => {
     if (!(await ensureShop())) return;
     A.view('<div class="spin"></div>', 'shop');
+    let lastSig = {};
     const draw = async () => {
       const list = await A.api.shopOrders(S.shop.id, 1);
       const today = list.filter(o => A.dayLabel(o.created_at) === 'اليوم' && o.status !== 'rejected' && o.status !== 'cancelled');
       const sales = today.reduce((a, o) => a + o.items_total, 0);
       const g = st => list.filter(o => st.includes(o.status));
+      // كل مادة: ✓ جهّزتها، و«خلصت؟» تسأل الزبون. وتحت: اقتراحات الإضافة، و«ضيف مادة بطلب الزبون»
+      const editable = o => ['pending', 'accepted', 'ready'].includes(o.status);
+      const exp = a => a.status === 'pending' && new Date(a.expires_at).getTime() < Date.now();
+      const askOf = (o, it) => (o.order_asks || []).filter(a => a.item_id === it.id).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
+      const itemLine = (o, i) => {
+        const a = askOf(o, i), ed = editable(o) && !i.removed;
+        let st = '';
+        if (a && !i.removed) {
+          if (a.status === 'pending' && !exp(a)) st = '<span style="color:#0B7F7B">سألت الزبون · ننتظر <span class="num" data-exp="' + esc(a.expires_at) + '"></span></span>';
+          else if (a.status === 'pending') st = '<span style="color:#C2410C">الزبون ما جاوب — اتصل بيه أو قرر انت</span>';
+          else if (a.status === 'replied') st = '<span style="color:#C2410C">الزبون كتب: «' + esc(a.reply) + '» — اضغط وقرر</span>';
+        } else if (a && i.removed) st = a.status === 'accepted' ? 'الزبون وافق على البديل' : a.status === 'removed' ? 'الزبون ما يريدها' : '';
+        return '<div class="row" style="gap:10px;padding:9px 0;border-bottom:1px solid #F0EBE1;align-items:center;' + (i.removed ? 'opacity:.45' : '') + '">' +
+          '<span class="num" style="flex:none;width:30px;height:30px;border-radius:10px;background:' + (i.checked && !i.removed ? '#0B7F7B;color:#fff' : '#0F2A44;color:#fff') + ';display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span>' +
+          '<span class="grow"' + (ed ? ' data-ms="' + o.id + ':' + i.id + '"' : '') + '><b style="' + (i.removed ? 'text-decoration:line-through' : '') + '">' + A.itemName(i) + '</b>' +
+          (i.added_by === 'customer' ? '<br><span class="tiny" style="color:#0B7F7B;font-weight:600">أضافها الزبون بعد الطلب</span>' : i.added_by === 'shop' && !i.removed ? '<br><span class="tiny" style="color:#0B7F7B;font-weight:600">انضافت بموافقة الزبون</span>' : '') +
+          (i.removed ? '<br><span class="tiny">انشالت' + (st ? ' · ' + st : '') + '</span>' : st ? '<br><span class="tiny" style="font-weight:600">' + st + '</span>' : '') + '</span>' +
+          (ed && !i.checked ? '<button type="button" data-ms="' + o.id + ':' + i.id + '" style="flex:none;height:34px;padding:0 10px;border:0;border-radius:12px;background:#FDEEE6;color:#C2410C;font-weight:700;font-size:12px">خلصت؟</button>' : '') +
+          (ed ? '<button type="button" data-ck="' + i.id + '" data-on="' + (i.checked ? 0 : 1) + '" aria-pressed="' + !!i.checked + '" aria-label="جهّزتها" style="flex:none;width:36px;height:36px;border-radius:50%;border:2px solid ' + (i.checked ? '#0B7F7B' : '#9FB3C4') + ';background:' + (i.checked ? '#0B7F7B' : '#fff') + ';display:flex;align-items:center;justify-content:center">' + (i.checked ? I('check', 18, '#fff', 3) : '') + '</button>' : '') + '</div>';
+      };
+      const addsHTML = o => (o.order_asks || []).filter(a => a.kind === 'add' && (a.status === 'pending' || (a.status === 'declined' && Date.now() - new Date(a.answered_at).getTime() < 15 * 6e4))).map(a =>
+        '<div class="row" style="gap:8px;padding:9px 0;border-bottom:1px dashed #E4DCCB"><span class="grow small"><b>' + (a.status === 'declined' ? 'الزبون ما يريد: ' : 'اقتراح: ') + esc(a.prod_name) + (a.prod_options ? ' (' + esc(a.prod_options) + ')' : '') + ' <span class="num">×' + a.prod_qty + '</span></b> · ' + money(a.prod_price * a.prod_qty) +
+        (a.status === 'pending' ? '<br>' + (exp(a) ? '<span style="color:#C2410C">الزبون ما جاوب — ما انضافت</span>' : '<span style="color:#0B7F7B">ننتظر الزبون يوافق <span class="num" data-exp="' + esc(a.expires_at) + '"></span></span>') : '') + '</span>' +
+        (a.status === 'pending' && !exp(a) ? '<button type="button" data-ac="' + a.id + '" style="border:0;background:none;color:#C2410C;font-weight:700;padding:6px">إلغاء</button>' : '') + '</div>').join('');
+      const itemsBox = o => '<div style="background:#fff;color:var(--navy);border-radius:18px;padding:2px 12px;margin-top:10px">' + (o.order_items || []).map(i => itemLine(o, i)).join('') + addsHTML(o) +
+        (editable(o) ? '<button type="button" data-ad="' + o.id + '" class="row" style="border:0;background:none;padding:12px 0;font-weight:700;color:#0B7F7B;gap:6px">' + I('plus', 18, '#0B7F7B', 2.6) + 'ضيف مادة بطلب الزبون</button>' : '') + '</div>' +
+        '<p class="small" style="margin:8px 2px 0;opacity:.8">مبلغ الأكل: <b>' + money(o.items_total) + '</b></p>';
       const card = (o, kind) => {
-        const items = (o.order_items || []).map(i => '<div class="row" style="gap:10px;padding:3px 0"><span class="num" style="flex:none;width:28px;height:28px;border-radius:9px;background:' + (kind === 'prep' ? '#1BB5B0;color:#0F2A44' : '#0F2A44;color:#fff') + ';display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span><b>' + A.itemName(i) + '</b></div>').join('');
+        const items = itemsBox(o);
         const leftMin = o.accepted_at ? Math.max(0, Math.round((new Date(o.accepted_at).getTime() + (o.prep_minutes || 15) * 6e4 - Date.now()) / 6e4)) : 0;
         if (kind === 'new') return '<div class="card" style="box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)"><div class="row between"><b class="t t3">طلب <span class="num">' + o.number + '</span></b><span class="small muted">' + A.hm(o.created_at) + '</span></div><div class="mt">' + items + '</div>' + (o.note ? '<p class="small" style="background:#FDF6E3;padding:8px 10px;border-radius:10px;margin:8px 0 0">' + esc(o.note) + '</p>' : '') +
           '<div class="row mt" style="gap:8px"><button class="btn" data-acc="' + o.id + '">اقبل الطلب</button><button class="btn ghost" data-rej="' + o.id + '" style="width:auto">ما أگدر</button></div></div>';
         if (kind === 'prep') return '<div class="card" style="background:#0F2A44;color:#fff"><div class="row between"><b class="t t3">طلب <span class="num">' + o.number + '</span></b><span class="pill tq">باقي <span class="num">' + leftMin + '</span> د</span></div><div class="mt">' + items + '</div>' +
           '<button class="btn tq mt" data-rdy="' + o.id + '">خلص، صار جاهز ' + I('check', 20, '#0F2A44', 2.6) + '</button>' + (o.driver_id ? '<p class="small" style="margin:8px 0 0;color:#B9CCDB">' + I('moto', 16, '#1BB5B0') + ' السائق جاي ياخذه</p>' : '<p class="small" style="margin:8px 0 0;color:#B9CCDB">ندوّر سائق…</p>') + '</div>';
-        if (kind === 'ready') return '<div class="card flat row"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><span class="grow"><b>طلب <span class="num">' + o.number + '</span> جاهز</b><br><span class="small muted">' + (o.driver_id ? 'السائق جاي ياخذه' : 'ندوّر سائق…') + '</span></span></div>';
+        if (kind === 'ready') return '<div class="card flat"><div class="row"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><span class="grow"><b>طلب <span class="num">' + o.number + '</span> جاهز</b><br><span class="small muted">' + (o.driver_id ? 'السائق جاي ياخذه' : 'ندوّر سائق…') + '</span></span></div>' + items + '</div>';
         return '<div class="row between" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span>طلب <span class="num">' + o.number + '</span> · ' + A.hm(o.created_at) + '</span><span class="pill ' + (o.status === 'delivered' ? 'mint' : o.status === 'picked' ? 'tq' : 'orange') + '">' + A.STATUS[o.status] + '</span></div>';
       };
       const sec = (title, arr, kind, color) => arr.length ? '<h2 class="t t3 mt2 row" style="gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:' + color + '"></span>' + title + ' <span class="num muted" style="font-size:15px">(' + arr.length + ')</span></h2><div class="col" style="gap:12px;margin-top:10px">' + arr.map(o => card(o, kind)).join('') + '</div>' : '';
@@ -125,12 +207,26 @@
       bindOpen(root);
       A.$$('[data-acc]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.respond(b.dataset.acc, true, S.shop.prep_minutes); remember(b.dataset.acc); draw() } catch (e) { A.fail(e); b.disabled = false } });
       A.$$('[data-rej]', root).forEach(b => b.onclick = () => rejectSheet(list.find(o => o.id === b.dataset.rej), () => { remember(b.dataset.rej); draw() }));
+      A.$$('[data-ck]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.itemCheck(b.dataset.ck, b.dataset.on === '1'); draw() } catch (e) { A.fail(e); draw() } });
+      A.$$('[data-ms]', root).forEach(b => b.onclick = () => { const [oid, iid] = b.dataset.ms.split(':'); const o = list.find(x => x.id === oid); missingSheet(o, (o.order_items || []).find(x => x.id === iid), () => draw().catch(() => { })) });
+      A.$$('[data-ad]', root).forEach(b => b.onclick = () => addSheet(list.find(x => x.id === b.dataset.ad), () => draw().catch(() => { })));
+      A.$$('[data-ac]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.askCancel(b.dataset.ac); draw() } catch (e) { A.fail(e); draw() } });
+      // الزبون رد؟ نبّه المحل
+      const sig = {}; list.forEach(o => (o.order_asks || []).forEach(a => { sig[a.id] = a.status }));
+      const changed = Object.keys(sig).filter(k => lastSig[k] && lastSig[k] === 'pending' && sig[k] !== 'pending' && sig[k] !== 'cancelled');
+      if (changed.length) { A.toast('الزبون رد ✓'); try { navigator.vibrate && navigator.vibrate([200, 100, 200]) } catch (e) { } }
+      lastSig = sig;
       A.$$('[data-rdy]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.ready(b.dataset.rdy); A.toast('صار جاهز، السائق جاي'); draw() } catch (e) { A.fail(e); b.disabled = false } });
     };
     A.shopRefresh = () => { if ((location.hash || '').startsWith('#/s/orders')) draw().catch(() => { }) };
     await draw();
     const t = setInterval(() => draw().catch(() => { }), 30000);
-    A.onLeave(() => { clearInterval(t) });
+    const tk = setInterval(() => {
+      let gone = false;
+      A.$$('[data-exp]').forEach(x => { const ms = new Date(x.dataset.exp).getTime() - Date.now(); if (ms <= 0) gone = true; const s2 = Math.max(0, Math.floor(ms / 1000)); x.textContent = Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0') });
+      if (gone) draw().catch(() => { });
+    }, 1000);
+    A.onLeave(() => { clearInterval(t); clearInterval(tk) });
   });
 
   // ───────── المنيو ─────────
@@ -144,7 +240,7 @@
       const optLine = p => (p.options || []).length ? '<br><span class="tiny muted">' + p.options.map(g => esc(g.name) + ' <span class="num">' + g.items.length + '</span>').join(' · ') + '</span>' : '';
       const row = p => '<div class="row" style="padding:10px;border-radius:20px;background:' + (p.available ? 'var(--sand2)' : '#F4F1EA') + ';' + (p.available ? '' : 'opacity:.7') + '">' +
           '<span class="photo" style="width:60px;height:60px;border-radius:16px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 24, '#0B7F7B')) + '</span>' +
-          '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:700">' + ((p.options || []).some(g => g.t === 'size') ? 'من ' : '') + money(p.price) + '</span>' + optLine(p) + (p.available ? '' : '<br><span class="tiny" style="color:#C2410C">خلصانة — ما تطلع للزبون</span>') + '</span>' +
+          '<span class="grow"><b>' + esc(p.name) + '</b>' + (p.hidden ? ' <span class="pill sand" style="height:22px;font-size:11px">مخفية</span>' : '') + '<br><span class="small" style="color:#0B7F7B;font-weight:700">' + ((p.options || []).some(g => g.t === 'size') ? 'من ' : '') + money(p.price) + '</span>' + (p.was_price > p.price ? ' <s class="tiny muted num">' + fmt(p.was_price) + '</s> <span class="pill orange" style="height:20px;padding:0 6px;font-size:11px"><span dir="ltr" class="num">-' + Math.round((p.was_price - p.price) / p.was_price * 100) + '%</span></span>' : '') + optLine(p) + (p.available ? '' : '<br><span class="tiny" style="color:#C2410C">خلصانة — ما تطلع للزبون</span>') + '</span>' +
           '<span class="col" style="gap:6px;align-items:center"><button class="sw sm' + (p.available ? ' on' : '') + '" data-av="' + p.id + '" aria-label="متوفر" aria-pressed="' + p.available + '"><i></i></button><span class="tiny">' + (p.available ? 'متوفر' : 'خلصان') + '</span></span>' +
           '<button class="icon-btn" data-ed="' + p.id + '" aria-label="عدّل" style="background:#fff">' + I('edit', 18, '#0B7F7B') + '</button></div>';
       const grouped = cat === 'all' && !qt && cats.length
@@ -198,6 +294,7 @@
         '<div class="col mt"><label class="field"><input id="n" placeholder="اسم الأكلة" value="' + esc(d.name) + '"></label>' +
         '<label class="field" id="prw"><input id="pr" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="' + esc(d.price) + '"><span class="muted">د.ع</span></label>' +
         '<p class="small" id="prn" style="display:none;margin:-4px 4px 0;color:#0B7F7B">السعر ينحسب من الأحجام</p>' +
+        '<div id="wsw"><label class="field"><input id="ws" type="number" inputmode="numeric" placeholder="السعر قبل الخصم (مو ضروري)" value="' + esc(d.was_price || '') + '"><span class="muted">د.ع</span></label><p class="small" id="wsp" style="margin:4px 4px 0"></p></div>' +
         '<label class="field"><input id="ds" placeholder="وصف قصير (مو ضروري)" value="' + esc(d.description || '') + '"></label>' +
         '<div class="row" style="gap:8px"><label class="field grow"><select id="ct"><option value="">بدون قسم</option>' + cats.map(c => '<option value="' + c.id + '"' + (c.id === d.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
         '<button type="button" class="btn line sm" id="nct" style="height:56px;width:auto;padding:0 14px;flex:none">' + I('plus', 18, '#0B7F7B', 2.6) + 'قسم</button></div>' +
@@ -206,12 +303,22 @@
         '<div id="og" class="col" style="gap:12px"></div>' +
         '<div class="row wrap" style="gap:8px" id="addg"></div>' +
         '<div style="height:1px;background:var(--line);margin:6px 0"></div>' +
+        '<div class="row" style="gap:12px"><span class="grow"><b>تطلع للزبائن</b><br><span class="small muted" id="hdt"></span></span><button type="button" class="sw" id="hd" aria-label="تطلع للزبائن"><i></i></button></div>' +
         '<button class="btn" id="sv">احفظ</button>' + (p ? '<button class="btn red" id="dl">امسح الأكلة</button>' : '') + '</div>', (el, close) => {
           const og = A.$('#og', el);
+          // الخصم: يطلع للزبون السعر مشطوب ويّا النسبة
+          const wasPrev = () => {
+            const pr = Number(A.$('#pr', el).value), w = Number(A.$('#ws', el).value), x = A.$('#wsp', el);
+            x.innerHTML = !w ? '<span class="muted">إذا عندك خصم، اكتب السعر القديم هنا</span>' : pr > 0 && w > pr ? 'يطلع للزبون: <b>' + money(pr) + '</b> <s class="muted num">' + fmt(w) + '</s> <span class="pill orange" style="height:22px;padding:0 7px;font-size:11px"><span dir="ltr" class="num">-' + Math.round((w - pr) / w * 100) + '%</span></span>' : '<span style="color:#C2410C">لازم يكون أكبر من السعر</span>';
+          };
+          A.$('#pr', el).addEventListener('input', wasPrev); A.$('#ws', el).oninput = wasPrev; wasPrev();
+          const paintHd = () => { const b = A.$('#hd', el); b.classList.toggle('on', !d.hidden); b.setAttribute('aria-pressed', String(!d.hidden)); A.$('#hdt', el).textContent = d.hidden ? 'مخفية — الزبون ما يشوفها' : 'الزبون يشوفها بالمنيو' };
+          A.$('#hd', el).onclick = () => { d.hidden = !d.hidden; paintHd() }; paintHd();
           const drawOpts = () => {
             const hasSize = d.options.some(g => g.t === 'size');
             A.$('#prw', el).style.display = hasSize ? 'none' : '';
             A.$('#prn', el).style.display = hasSize ? '' : 'none';
+            A.$('#wsw', el).style.display = hasSize ? 'none' : '';
             og.innerHTML = d.options.map((g, gi) => {
               const k = KINDS[kindOf(g)];
               return '<div style="border-radius:20px;padding:12px;background:var(--sand2);box-shadow:inset 0 0 0 2px ' + (g.t === 'size' ? '#1BB5B0' : g.t === 'extra' ? '#ECE6DA' : '#B9CCDB') + '">' +
@@ -269,7 +376,9 @@
             const price = sizes.length ? Math.min(...sizes.map(i => i.p)) : Math.round(Number(A.$('#pr', el).value));
             if (!(price > 0)) return A.toast('اكتب السعر', true);
             const sv = A.$('#sv', el); sv.disabled = true;
-            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null, options: opts })); close(); A.toast('انحفظت'); reload() } catch (e) { A.fail(e); sv.disabled = false }
+            const was = sizes.length ? null : Math.round(Number(A.$('#ws', el).value)) || null;
+            if (was && was <= price) return A.toast('السعر قبل الخصم لازم يكون أكبر من السعر', true);
+            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price, was_price: was, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null, options: opts })); close(); A.toast('انحفظت'); reload() } catch (e) { A.fail(e); sv.disabled = false }
           };
           const dl = A.$('#dl', el); if (dl) dl.onclick = async () => { if (!(await A.ask('تمسح «' + d.name + '»؟', '', 'امسحها', true))) return; try { await A.api.deleteProduct(d.id); close(); reload() } catch (e) { A.fail(e) } };
         });
