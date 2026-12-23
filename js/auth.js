@@ -166,6 +166,32 @@
       };
     });
   };
+  // ───────── احذف حسابي ─────────
+  A.deleteRow = id => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-top:1px solid #F0EBE1;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('trash', 20, '#C2410C') + '</span><span class="grow"><b>احذف حسابي</b></span>' + I('chev', 18, '#E8B9A0', 2.4) + '</button>';
+  A.bindDeleteRow = (root, id) => {
+    const b = A.$('#' + id, root); if (!b) return;
+    b.onclick = () => A.sheet('<h2 class="t t2" style="color:#C2410C">احذف حسابي</h2>' +
+      '<ul style="margin:8px 0 0;padding-inline-start:20px;line-height:1.9"><li>ينمسح اسمك ورقمك وعناوينك</li><li>ما تگدر تدخل بهذا الحساب بعد</li><li>طلباتك القديمة تبقى للحسابات بس بدون اسمك ورقمك</li><li>تگدر تسجّل بنفس الرقم من جديد كحساب جديد</li></ul>' +
+      '<p class="small" style="margin:12px 0 6px">حتى نتأكد، اكتب كلمة <b>احذف</b>:</p><label class="field"><input id="cf" placeholder="احذف" autocomplete="off"></label>' +
+      '<button class="btn red mt" id="go" disabled>احذف حسابي نهائياً</button><button class="btn ghost mt" id="no">لا، رجوع</button>', (el, close) => {
+        const cf = A.$('#cf', el), go = A.$('#go', el);
+        cf.oninput = () => { go.disabled = cf.value.trim() !== 'احذف' };
+        A.$('#no', el).onclick = close;
+        go.onclick = async () => {
+          go.disabled = true;
+          try {
+            await A.api.deleteMyAccount();
+            close();
+            try { A.stopShopWatch && A.stopShopWatch(); A.stopDriverWatch && A.stopDriverWatch(); A.stopDriverMine && A.stopDriverMine(); A.Ring && A.Ring.stop && A.Ring.stop() } catch (e) { }
+            A.$$('.ring').forEach(x => x.remove());
+            S.user = S.profile = S.shop = S.driver = S.shopPerm = S.shopList = null; S.address = null;
+            ['address', 'shopId', 'lastPhone', 'pushTok', 'pushAt'].forEach(k => A.store.del(k)); A.cartClear();
+            A.go('/login', true); A.toast('انحذف حسابك');
+          } catch (e) { A.fail(e); go.disabled = false }
+        };
+      });
+  };
+
   // اللي داخل من قبل بدون كلمة مرور: نخليه يختار وحدة
   const _start = A.start;
   A.start = async function () {

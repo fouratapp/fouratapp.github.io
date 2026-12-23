@@ -424,7 +424,7 @@
       (A.isStaff() ? '<button class="card row mt" id="r-adm" style="width:100%;border:0;text-align:right;background:#0F2A44;color:#fff;gap:12px"><span class="ico" style="background:#1BB5B0">' + I('lock', 20, '#0F2A44') + '</span><span class="grow"><b>' + (p.is_admin ? 'لوحة الإدارة' : 'لوحة الفريق') + '</b><br><span class="small" style="color:#B9CCDB">' + (p.is_admin ? 'المؤسس — كل الصلاحيات' : esc(A.permTxt ? A.permTxt(p.staff_perms) : '')) + '</span></span>' + I('chev', 18, '#1BB5B0', 2.4) + '</button>' : '') +
       (work.length ? '<button class="card row mt" id="r-wk" style="width:100%;border:0;text-align:right;background:#E3F6F4;box-shadow:none;gap:12px">' + A.logoBox(work[0], 44, 14) + '<span class="grow"><b>شغلك ب' + esc(work[0].name) + (work.length > 1 ? ' <span class="small muted">+' + (work.length - 1) + '</span>' : '') + '</b><br><span class="small muted">' + (work[0].manager ? 'مدير' : 'موظف') + ' — دوس وادخل للمحل</span></span>' + I('chev', 18, '#0B7F7B', 2.4) + '</button>' : '') +
       '<div class="card mt" style="padding:4px 18px">' + row('pin', 'عناويني', 'r-ad') + row('edit', 'غيّر اسمك', 'r-nm') + A.passRow('r-pw') + A.supportRow('r-sup') + row('info', 'الشروط والخصوصية', 'r-tr') + '</div>' +
-      '<div class="card mt" style="padding:4px 18px">' + row('shop', 'عندك محل؟ سجّله بفرات', 'r-sh') + row('moto', 'تريد تصير سائق؟', 'r-dr') + row('out', 'اطلع من الحساب', 'r-out', true) + '</div>' +
+      '<div class="card mt" style="padding:4px 18px">' + row('shop', 'عندك محل؟ سجّله بفرات', 'r-sh') + row('moto', 'تريد تصير سائق؟', 'r-dr') + row('out', 'اطلع من الحساب', 'r-out', true) + A.deleteRow('r-del') + '</div>' +
       '<p class="tiny muted" style="text-align:center;margin-top:16px">فرات <span class="num">' + window.FOURAT.VERSION + '</span></p></div>';
     const R = id => A.$('#' + id);
     R('r-ad').onclick = () => addressSheet();
@@ -436,5 +436,6 @@
     if (R('r-wk')) R('r-wk').onclick = () => { A.store.set('shopId', work[0].id); A.setRole('shop'); A.afterLogin() };
     R('r-dr').onclick = () => { A.setRole('driver'); A.afterLogin() };
     R('r-out').onclick = () => A.logout();
+    A.bindDeleteRow(A.$('#app'), 'r-del');
   });
 })();

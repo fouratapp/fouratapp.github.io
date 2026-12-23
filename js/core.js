@@ -122,6 +122,7 @@
       return true;
     },
     async myPwSet() { return q(sb.rpc('my_pw_set')) },
+    async deleteMyAccount() { await q(sb.rpc('delete_my_account')); try { await sb.auth.signOut() } catch (e) { } },
     async resetPassword(userId) { return q(sb.rpc('admin_reset_password', { p_user: userId })) },
     async session() { const r = await sb.auth.getSession(); return r.data.session ? r.data.session.user : null },
     async signOut() { await sb.auth.signOut() },

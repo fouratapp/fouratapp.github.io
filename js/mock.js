@@ -162,6 +162,13 @@
     async loginState(phone) { await wait(150); const p = db.profiles.find(x => x.phone === phone); return !p ? 'new' : p.pw ? 'set' : 'none' },
     async passLogin(phone, pw) { await wait(250); const p = db.profiles.find(x => x.phone === phone); if (!p || p.pw !== pw) err('كلمة المرور غلط'); db.session = p.id; save(); return true },
     async setPassword(pw) { if (!me()) err('لازم تسجّل دخول'); if ((pw || '').length < 6) err('كلمة المرور لازم 6 حروف أو أرقام على الأقل'); me().pw = pw; me().pwReset = false; save(); return true },
+    async deleteMyAccount() {
+      const u = me(); if (!u) err('لازم تسجّل دخول'); if (u.is_admin) err('حساب المؤسس ما ينحذف');
+      if (db.shops.some(s => s.owner_id === u.id && s.status !== 'rejected')) err('عندك محل بفرات — احجي ويّانا حتى نسكّر المحل ونسدّد الحساب، وبعدين نحذف حسابك');
+      if (db.orders.some(o => (o.customer_id === u.id || o.driver_id === u.id) && ['pending', 'accepted', 'ready', 'picked'].includes(o.status))) err('عندك طلب بعده ما خلص — انتظر لحد ما يوصل');
+      db.addresses = db.addresses.filter(a => a.user_id !== u.id); db.orders.forEach(o => { if (o.customer_id === u.id) { o.customer_name = 'زبون محذوف'; o.customer_phone = null } });
+      Object.assign(u, { name: 'حساب محذوف', phone: 'deleted-' + u.id, blocked: true, pw: null }); audit(null, 'person', 'حساب انحذف بطلب صاحبه'); db.session = null; save();
+    },
     async myPwSet() { const u = me(); if (!u) return false; return !!u.pw || (/^964770000000[0-9]$/.test(u.phone) && !u.pwReset) },
     async resetPassword(id) { if (!isOwner()) err('للمؤسس بس'); const p = db.profiles.find(x => x.id === id); if (!p || p.is_admin) err('ما يصير'); p.pw = null; p.pwReset = true; audit(null, 'person', 'صفّر كلمة مرور ' + (p.name || p.phone)); save() },
     async session() { return db.session ? { id: db.session } : null },
