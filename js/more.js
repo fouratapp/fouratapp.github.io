@@ -253,7 +253,7 @@
       });
       A.$$('[data-st]', root).forEach(x => x.onclick = async () => {
         x.disabled = true;
-        try { const p = await A.myLocation(); await A.api.shiftStart(x.dataset.st, p[0], p[1]); A.toast('بدا شفتك — بالتوفيق 👌'); await A.ensureDriver(); draw() } catch (e) { A.fail(e); x.disabled = false }
+        try { const p = await A.myLocation(); await A.api.shiftStart(x.dataset.st, p[0], p[1]); A.toast('بدا شفتك — بالتوفيق 👌'); await A.ensureDriver(); draw() } catch (e) { if (A.boxErr && A.boxErr(e, () => x.click())) { x.disabled = false; return } A.fail(e); x.disabled = false }
       });
       A.$$('[data-en]', root).forEach(x => x.onclick = async () => { if (!(await A.ask('خلّصت الشفت؟', '', 'إي، خلّصت'))) return; try { await A.api.shiftEnd(x.dataset.en); draw() } catch (e) { A.fail(e) } });
     };

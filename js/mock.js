@@ -316,7 +316,7 @@
     async orderById(id) { const o = db.orders.find(o => o.id === id); return o ? withItems(o) : null },
     async cancelOrder(id) { const o = db.orders.find(o => o.id === id && o.customer_id === db.session && o.status === 'pending'); if (!o) err('ما يصير تلغيه هسه'); return upd(o, { status: 'cancelled', cancelled_at: now() }) },
     async rate(id, n) { const o = db.orders.find(o => o.id === id && o.customer_id === db.session && o.status === 'delivered' && !o.rating); if (!o) err('ما يصير'); o.rating = n; const s = db.shops.find(s => s.id === o.shop_id); s.rating_sum += n; s.rating_count++; save() },
-    async contacts(id) { const o = db.orders.find(o => o.id === id); const s = db.shops.find(s => s.id === o.shop_id); const d = db.drivers.find(d => d.id === o.driver_id); const dp = d && db.profiles.find(p => p.id === d.id); return { shop_name: s.name, shop_phone: s.phone, shop_lat: s.lat, shop_lng: s.lng, driver_name: d && d.full_name, driver_vehicle: d && d.vehicle, driver_phone: dp && dp.phone, driver_lat: d && d.last_lat, driver_lng: d && d.last_lng } },
+    async contacts(id) { const o = db.orders.find(o => o.id === id); const s = db.shops.find(s => s.id === o.shop_id); const d = db.drivers.find(d => d.id === o.driver_id); const dp = d && db.profiles.find(p => p.id === d.id); return { shop_name: s.name, shop_phone: s.phone, shop_lat: s.lat, shop_lng: s.lng, driver_name: d && d.full_name, driver_vehicle: d && d.vehicle, driver_phone: dp && dp.phone, driver_lat: d && d.last_lat, driver_lng: d && d.last_lng, driver_box_ok: !!(d && (db.boxes || []).some(b => b.driver_id === d.id && b.status === 'ok' && new Date(b.created_at).toDateString() === new Date().toDateString())) } },
     async myShop() { const s = db.shops.find(s => s.owner_id === db.session); return s ? clone(s) : null },
     async createShop(d) { const s = Object.assign({ id: uid(), owner_id: db.session, status: 'pending', is_open: false, prep_minutes: 15, open_time: '10:00', close_time: '23:00', open_days: [0, 1, 2, 3, 4, 5, 6], sort: 0, rating_sum: 0, rating_count: 0, created_at: now() }, d, { status: 'pending' }); db.shops.push(s); save(); return clone(s) },
     async updateShop(id, patch) { const s = db.shops.find(s => s.id === id); if (!ownsShop(id)) err('مو محلك'); if ('is_open' in patch && patch.is_open !== s.is_open) audit(id, 'shop', patch.is_open ? 'فتح المحل' : 'سدّ المحل'); if ('open_time' in patch && (patch.open_time !== s.open_time || patch.close_time !== s.close_time || (patch.open2 || null) !== (s.open2 || null))) audit(id, 'shop', 'غيّر الدوام'); ['status', 'sort', 'owner_id'].forEach(k => delete patch[k]); Object.assign(s, patch); save(); return clone(s) },
@@ -338,7 +338,7 @@
     async deleteProduct(id) { db.products = db.products.filter(p => p.id !== id); save() },
     async myDriver() { const d = db.drivers.find(d => d.id === db.session); return d ? clone(d) : null },
     async createDriver(d) { const r = Object.assign({ id: db.session, created_at: now() }, d, { status: 'pending', deposit_paid: false, online: false }); db.drivers.push(r); save(); return clone(r) },
-    async setOnline(b) { if (b && !activeDriver()) err('حسابك مو مفعّل'); db.drivers.find(d => d.id === db.session).online = b; save() },
+    async setOnline(b) { if (b && !activeDriver()) err('حسابك مو مفعّل'); if (b && ['need', 'rejected'].includes((await M.boxState()).state)) err('📦 صوّر صندوقك أول — فحص الصندوق اليومي'); db.drivers.find(d => d.id === db.session).online = b; save() },
     async ping(lat, lng) { const d = db.drivers.find(d => d.id === db.session); if (d) { d.last_lat = lat; d.last_lng = lng; save() } },
     async offers() { return activeDriver() ? clone(db.offers.filter(f => { const h = holder(f); return !h || h === db.session })) : [] },
     async claim(id) {
@@ -472,6 +472,13 @@
       audit(null, 'broadcast', 'دز إشعار «' + title + '» لـ ' + n); save(); return { n };
     },
     async broadcasts() { return clone(db.broadcasts) },
+    // فحص صندوق السائق
+    async boxState(id) { if (db.settings.box_check === false) return { state: 'off' }; const uid = id || db.session, d = db.drivers.find(x => x.id === uid) || {}, today = new Date().toDateString(); const b = (db.boxes || []).filter(x => x.driver_id === uid && new Date(x.created_at).toDateString() === today).pop(); return { state: d.box_ask ? 'need' : b ? b.status : 'need', asked: !!d.box_ask, note: b && b.note, photo: b && b.photo } },
+    async boxSubmit(photo) { if (!activeDriver()) err('حسابك مو مفعّل'); if (!photo) err('صوّر الصندوق'); db.boxes = db.boxes || []; const d = db.drivers.find(x => x.id === db.session); db.boxes.push({ id: uid(), driver_id: db.session, photo, status: 'pending', asked: !!d.box_ask, created_at: now() }); d.box_ask = false; save(); return M.boxState() },
+    async adminBoxes(day) { if (!can('drivers')) err('للإدارة بس'); const dd = day ? new Date(day).toDateString() : new Date().toDateString(), bs = (db.boxes || []).filter(b => new Date(b.created_at).toDateString() === dd);
+      return clone({ day, boxes: bs.map(b => { const d = db.drivers.find(x => x.id === b.driver_id) || {}; return Object.assign({}, b, { name: d.full_name, online: d.online }) }).sort((a, b) => (b.status === 'pending') - (a.status === 'pending')), missing: db.drivers.filter(d => d.status === 'active' && !bs.some(b => b.driver_id === d.id && b.status !== 'rejected')).map(d => ({ id: d.id, name: d.full_name, online: d.online, box_ask: !!d.box_ask })) }) },
+    async boxDecide(id, ok, note) { if (!can('drivers')) err('للإدارة بس'); if (!ok && !note) err('اكتب السبب (يوصل للسائق)'); const b = (db.boxes || []).find(x => x.id === id); if (!b) err('الصورة مو موجودة'); b.status = ok ? 'ok' : 'rejected'; b.note = ok ? null : note; if (!ok) { const d = db.drivers.find(x => x.id === b.driver_id); if (d && !db.orders.some(o => o.driver_id === d.id && ['accepted', 'ready', 'picked'].includes(o.status))) d.online = false } save() },
+    async boxAsk(id) { if (!can('drivers')) err('للإدارة بس'); const d = db.drivers.find(x => x.id === id); if (d) d.box_ask = true; save() },
     // الفواتير الشهرية
     async adminInvoices(party, month) {
       if (!can('money')) err('للإدارة بس'); const mk = String(month).slice(0, 7), inM = x => String(x || '').slice(0, 7) === mk;

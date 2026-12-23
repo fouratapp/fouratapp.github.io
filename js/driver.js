@@ -109,7 +109,7 @@
     const b = A.$('#on', root); if (!b) return;
     b.onclick = async () => {
       const v = !S.driver.online;
-      try { await A.api.setOnline(v); S.driver.online = v; if (v) { startWatch(); A.toast('شغّال، تنتظر المشاوير') } else { stopWatch(); A.toast('طفيت، ما توصلك مشاوير') } A.render() } catch (e) { A.fail(e) }
+      try { await A.api.setOnline(v); S.driver.online = v; if (v) { startWatch(); A.toast('شغّال، تنتظر المشاوير') } else { stopWatch(); A.toast('طفيت، ما توصلك مشاوير') } A.render() } catch (e) { if (A.boxErr && A.boxErr(e, () => b.click())) return; A.fail(e) }
     };
   }
 
@@ -130,13 +130,14 @@
       const today = mine.filter(o => o.status === 'delivered' && A.dayLabel(o.delivered_at) === 'اليوم');
       const root = A.$('#app .page');
       root.innerHTML = hdr('الطلبات', '<div class="row mt" style="position:relative;gap:10px"><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">توصيلات اليوم</span><b class="num">' + today.length + '</b></div><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">أجورك اليوم</span><b class="num">' + fmt(today.reduce((a, o) => a + o.delivery_fee, 0)) + '</b></div></div>') +
-        '<div class="pad">' + A.push.card('pe', 'حتى يرن الموبايل بالمشاوير حتى لو التطبيق مسدود') + shLine + '<div id="erof">' + (A._erofLast || '') + '</div>' +
+        '<div class="pad">' + A.push.card('pe', 'حتى يرن الموبايل بالمشاوير حتى لو التطبيق مسدود') + '<div id="bx">' + (A._bxLast || '') + '</div>' + shLine + '<div id="erof">' + (A._erofLast || '') + '</div>' +
         (trip ? '<a href="#/d/trip/' + trip.id + '" class="card row mt" style="background:#1BB5B0;text-decoration:none;color:#0F2A44;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="ico" style="background:#0F2A44;width:52px;height:52px">' + I('scooter', 26, '#1BB5B0') + '</span><span class="grow"><b class="t t3">مشوارك الحالي</b><br><span class="small">' + esc(trip.shops && trip.shops.name || '') + ' · ' + A.STATUS[trip.status] + '</span></span>' + I('chev', 22, '#0F2A44', 2.6) + '</a>' : '') +
         (!S.driver.online ? '<div class="empty">' + I('moto', 60, '#9FB3C4', 1.6) + '<p class="t t3">انت طافي</p><p class="small">شغّل حتى توصلك المشاوير</p><button class="btn" id="on2" style="width:auto;display:inline-flex;margin-top:10px">شغّلني</button></div>'
           : '<h2 class="t t3 mt2">مشاوير متاحة</h2>' + (offers.length ? '<div class="col mt" style="gap:12px">' + offers.map(f => '<div class="card"><div class="row between"><span><b class="t t3">' + esc(f.shop_name) + '</b><br><span class="small muted">لـ ' + esc(f.addr_label || 'بيت الزبون') + (f.shop_lat ? ' · <span class="num">' + A.km(A.distM(f.shop_lat, f.shop_lng, f.addr_lat, f.addr_lng)) + '</span>' : '') + '</span></span><span style="text-align:left"><span class="small muted">أجرتك</span><br><b class="t num" style="font-size:24px;color:#0B7F7B">' + fmt(f.delivery_fee) + '</b></span></div>' +
             '<div class="row mt" style="gap:8px;flex-wrap:wrap"><span class="pill sand">تستلم <span class="num">' + fmt(f.total) + '</span></span><span class="pill sand"><span class="num">' + f.items_count + '</span> أغراض</span>' + (A.offerTurn(f, S.driver.id) ? '<span class="pill" style="background:#FBF3D9;color:#8A6A10">🔒 دورك</span>' : '') + '</div>' + (trip ? '' : '<button class="btn navy mt" data-take="' + f.order_id + '">آخذه</button>') + '</div>').join('') + '</div>'
             : '<div class="empty">' + LOGO(70, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو مشاوير هسه</p><p class="small">من يجي مشوار، الموبايل يرن</p></div>')) + '</div>';
       bindOn(root); A.push.bind(root, 'pe', 'driver');
+      if (A.drvBoxCard) A.drvBoxCard(A.$('#bx', root)).then(() => { const x = A.$('#bx', root); if (x) A._bxLast = x.innerHTML });
       if (A.drvErrands) A.drvErrands(A.$('#erof', root), S.driver.online && !trip).then(() => { const x = A.$('#erof', root); if (x) A._erofLast = x.innerHTML });
       const on2 = A.$('#on2', root); if (on2) on2.onclick = () => A.$('#on', root).click();
       A.$$('[data-take]', root).forEach(b => b.onclick = async () => { b.disabled = true; mine.add(b.dataset.take); try { await A.api.claim(b.dataset.take); A.go('/d/trip/' + b.dataset.take) } catch (e) { A.fail(e); draw() } });
@@ -262,7 +263,7 @@
       '<div class="card"><div class="row">' + I('doc', 20, '#0B7F7B') + '<b class="grow">أوراقي</b><span class="pill tq">كلها تمام</span></div>' + ['الهوية', 'بطاقة السكن', d.vehicle === 'car' ? 'صورة السيارة' : 'صورة الماطور'].map(t => '<div class="row" style="height:40px;border-bottom:1px solid #F0EBE1"><span style="width:26px;height:26px;border-radius:50%;background:#E3F6F4;display:flex;align-items:center;justify-content:center">' + I('check', 14, '#0B7F7B', 3) + '</span><span class="grow">' + t + '</span><span class="small" style="color:#0B7F7B;font-weight:600">مقبولة</span></div>').join('') + '</div>' +
       '<div class="card" style="padding:4px 18px">' + A.supportRow('sup') + A.passRow('pwr') + '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">اطلب كزبون</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><b class="grow">اطلع من الحساب</b></button>' + A.deleteRow('dlr') + '</div></div>', 'driver');
-    A.$('#on', root).onclick = async () => { try { await A.api.setOnline(!d.online); d.online = !d.online; d.online ? startWatch() : stopWatch(); A.render() } catch (e) { A.fail(e) } };
+    A.$('#on', root).onclick = async () => { try { await A.api.setOnline(!d.online); d.online = !d.online; d.online ? startWatch() : stopWatch(); A.render() } catch (e) { if (A.boxErr && A.boxErr(e, () => A.$('#on', root).click())) return; A.fail(e) } };
     A.api.driverStats().then(k => { S.driver.level = k.level; const box = A.$('#lvl', root); if (box) box.innerHTML = levelCard(k) }).catch(() => { });
     A.bindSupportRow(root, 'sup', 'driver'); A.bindPassRow(root, 'pwr'); A.bindDeleteRow(root, 'dlr');
     A.$('#cust', root).onclick = () => { stopWatch(); A.setRole('customer'); A.afterLogin() };

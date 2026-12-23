@@ -6,7 +6,8 @@
   // ═════════ الرئيسية: «واكفة تحتاجك» + «مواد تنتظر» ═════════
   A.homeExtras = async el => {
     if (!el) return;
-    const [stuck, rev] = await Promise.all([A.can('orders') || A.can('drivers') ? A.api.stuck().catch(() => []) : [], A.can('shops') ? A.api.reviewList().catch(() => []) : []]);
+    const [stuck, rev, bx] = await Promise.all([A.can('orders') || A.can('drivers') ? A.api.stuck().catch(() => []) : [], A.can('shops') ? A.api.reviewList().catch(() => []) : [], A.can('drivers') && A.api.adminBoxes ? A.api.adminBoxes().catch(() => null) : null]);
+    const bxp = bx ? (bx.boxes || []).filter(b => b.status === 'pending') : [];
     const pend = rev.filter(p => p.review === 'pending');
     const card = x => '<div class="card" style="box-shadow:inset 0 0 0 2px #C2410C,var(--shadow)"><div class="row between" style="gap:10px"><span class="grow" style="min-width:0"><b style="color:#C2410C">' + esc(x.title) + '</b><br><span class="small">' + esc(x.text) + '</span></span>' +
       '<span class="pill orange" style="flex:none"><span class="num">' + (x.mins >= 120 ? Math.round(x.mins / 60) + ' س' : x.mins + ' د') + '</span></span></div>' +
@@ -15,6 +16,7 @@
       (x.customer_phone ? '<a class="btn ghost sm" style="width:auto" href="' + tel(x.customer_phone) + '">' + I('phone', 16) + 'الزبون</a>' : '') +
       '<a class="btn sm" style="width:auto;text-decoration:none" href="#' + (x.kind === 'errand' ? '/a/errands' : '/a/orders?f=late') + '">افتح</a></div></div>';
     el.innerHTML = (stuck.length ? '<h2 class="t t3 mt2 row" style="gap:8px"><span class="pulse" style="width:12px;height:12px;border-radius:50%;background:#C2410C"></span>واكفة تحتاجك <span class="num muted small">' + stuck.length + '</span></h2><div class="col mt" style="gap:10px">' + stuck.slice(0, 8).map(card).join('') + '</div>' : '') +
+      (bxp.length ? '<a href="#/a/boxes" class="card row mt2" style="text-decoration:none;color:inherit;box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)"><span class="ico" style="background:#E3F6F4;font-size:20px">📦</span><span class="grow"><b>صور صناديق تنتظرك</b><br><span class="small muted">' + esc(bxp.map(b => b.name).slice(0, 3).join('، ')) + '</span></span><span class="pill tq"><span class="num">' + bxp.length + '</span></span></a>' : '') +
       (pend.length ? '<a href="#/a/review" class="card row mt2" style="text-decoration:none;color:inherit;box-shadow:inset 0 0 0 2px #E0B84A,var(--shadow)"><span class="ico" style="background:#FBF3D9">' + I('menu', 20, '#8A6A10') + '</span><span class="grow"><b>مواد جديدة تنتظر موافقتك</b><br><span class="small muted">' + esc([...new Set(pend.map(p => p.shop_name))].slice(0, 3).join('، ')) + '</span></span><span class="pill" style="background:#E0B84A;color:#0F2A44"><span class="num">' + pend.length + '</span></span></a>' : '');
   };
 

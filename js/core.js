@@ -267,6 +267,12 @@
     async errandCancel(id, why) { return q(sb.rpc('errand_cancel', { p_id: id, p_reason: why || null })) },
     async errandRate(id, n) { return q(sb.rpc('errand_rate', { p_id: id, p_stars: n })) },
     async adminErrands(days) { return q(sb.rpc('admin_errands', { p_days: days || 3 })) },
+    // فحص صندوق السائق
+    async boxState() { return q(sb.rpc('box_state', { p_driver: null })) },
+    async boxSubmit(photo) { return q(sb.rpc('box_submit', { p_photo: photo })) },
+    async adminBoxes(day) { return q(sb.rpc('admin_boxes', { p_day: day || null })) },
+    async boxDecide(id, ok, note) { return q(sb.rpc('admin_box_decide', { p_id: id, p_ok: ok, p_note: note || null })) },
+    async boxAsk(driver) { return q(sb.rpc('admin_box_ask', { p_driver: driver })) },
     // الفواتير الشهرية
     async adminInvoices(party, month) { return q(sb.rpc('admin_invoices', { p_party: party, p_month: month })) },
     async invoice(party, id, month) { return q(sb.rpc('invoice', { p_party: party, p_id: id, p_month: month })) },
