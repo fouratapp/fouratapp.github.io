@@ -39,9 +39,6 @@
         '<span class="pill sand">' + I('scooter', 14) + '<span class="num">' + fmt(feeFor(addr && addr.lat, addr && addr.lng)) + '</span></span></span></span>' + I('chev', 20, '#9FB3C4', 2.4) + '</a>';
     };
     const nz = t => String(t || '').toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '');
-    const prodCard = p => '<button type="button" data-sp="' + p.id + '" data-ss="' + p.shop_id + '" style="flex:none;width:150px;border:0;padding:0;background:#fff;border-radius:20px;box-shadow:var(--shadow);overflow:hidden;text-align:right;color:inherit">' +
-      (p.image_url ? '<span class="photo" style="display:block;height:96px;border-radius:0;background-image:url(\'' + esc(p.image_url) + '\')"></span>' : '<span style="display:flex;height:96px;background:#F6EEDF;align-items:center;justify-content:center">' + I('bag', 36, '#0B7F7B', 1.6) + '</span>') +
-      '<span style="display:block;padding:8px 10px 10px"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.name) + '</b><span class="tiny muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.shop_name || '') + '</span><b class="small" style="color:#0B7F7B">' + money(p.price) + '</b></span></button>';
     let sTimer = null;
     const runSearch = async () => {
       const box = A.$('#sr', root); if (!box) return;
@@ -80,13 +77,8 @@
         : '<p class="t" style="font-size:24px;position:relative">مسواگ البيت كله هنا</p><p class="small" style="margin:0;color:#CFEFEC;position:relative">من محلات عانة، لباب بيتك</p>') + '</div></div>') +
       (promos.length ? '<div style="margin-top:20px;padding:18px 0 18px;background:var(--mint);border-radius:30px 30px 0 0"><div class="pad row between"><div><h2 class="t t2">عروض الأسبوع</h2><p class="small" style="margin:0;color:#2B4257">خصومات من محلات عانة</p></div><a href="#/offers" class="ico" style="background:#fff;border-radius:999px" aria-label="كل العروض">' + I('chev', 20, '#0F2A44', 2.4) + '</a></div>' +
         '<div class="scroll-x" style="gap:12px;margin-top:12px">' + promos.map(p => '<a href="#/shop/' + p.shop_id + '" class="row" style="flex:none;width:280px;height:96px;border-radius:22px;background:#fff;padding:8px;text-decoration:none;color:inherit">' + logoBox(p.shops || {}, 80, 16) + '<span class="grow"><span class="pill navy" style="color:#1BB5B0">' + esc(p.badge) + '</span><span class="t" style="display:block;font-size:17px;margin-top:4px">' + esc(p.shops && p.shops.name || '') + '</span><span class="tiny muted">' + esc(p.line || '') + '</span></span></a>').join('') + '</div></div>' : '') +
-      '<div id="top" style="' + (promos.length ? 'background:var(--mint);' : '') + '"></div>' +
       '<div class="pad" style="padding:18px 20px 20px;' + (promos.length ? 'background:var(--mint);' : '') + '"><h2 class="t t2">كل المحلات</h2><div id="list" class="col" style="gap:12px;margin-top:12px"></div></div>', 'customer');
     root.addEventListener('click', e => { const b = e.target.closest('[data-sp]'); if (!b) return; A.store.set('openProd', b.dataset.sp); A.go('/shop/' + b.dataset.ss) });
-    A.api.topProducts(null, 10).then(rows => {
-      const box = A.$('#top', root); if (!box || !rows || rows.length < 3) return;
-      box.innerHTML = '<div class="pad" style="padding:18px 20px 0"><h2 class="t t2">الأكثر طلباً 🔥</h2><p class="small muted" style="margin:0">اللي يطلبه أهل عانة هالشهر</p></div><div class="scroll-x" style="gap:12px;margin-top:12px;padding-bottom:6px">' + rows.map(prodCard).join('') + '</div>';
-    }).catch(() => { });
     const R = sel => A.$(sel, root);
     A.$$('[data-cat]', root).forEach(b => b.onclick = () => { cat = b.dataset.cat; A.store.set('homeCat', cat); draw() });
     R('#q').oninput = e => { qtxt = e.target.value.trim(); draw(); clearTimeout(sTimer); sTimer = setTimeout(runSearch, 300) };
@@ -210,7 +202,7 @@
         (p.available ? '<button class="btn mt" data-add>أضف للسلة</button>' : '<p class="pill sand">خلصانة هسه</p>'), (e2, c2) => { const b = A.$('[data-add]', e2); if (b) b.onclick = () => { c2(); change(p.id, 1) } });
     });
     bind(); bar();
-    // جاي من البحث أو «الأكثر طلباً»: افتح المادة
+    // جاي من البحث: افتح المادة
     const op = A.store.get('openProd', null);
     if (op) { A.store.del('openProd'); const x = A.$('[data-open="' + op + '"]', el); if (x) { x.scrollIntoView({ block: 'center' }); setTimeout(() => x.click(), 350) } }
   });
