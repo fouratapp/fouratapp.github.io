@@ -12,6 +12,6 @@ window.FOURAT = {
   },
   VAPID: 'BALJGNCrna2ye3JlC2mbIuYBBZ4nVWwlQmVilGeNw78Q8mqc4A0dOdU-THF1ntik7cNz0TGmzGcJRKFBRUG_2Rs',
   CENTER: [34.3684, 41.9829],     // مركز عانة
-  VERSION: '1.8.0',
+  VERSION: '1.9.0',
   NO_OTP: true                    // مؤقتاً بدون رمز الواتساب — يرجع false قبل الإطلاق
 };

@@ -103,7 +103,7 @@
           const e = await A.api.errandCreate({ kind, items, details: d.details, photo: d.photo, from_label: d.from_label, budget: d.budget ? Number(d.budget) : null,
             from_lat: d.from ? d.from[0] : null, from_lng: d.from ? d.from[1] : null, from_phone: d.from_phone ? A.normPhone(d.from_phone) : null,
             addr_lat: to.lat, addr_lng: to.lng, addr_label: to.label, addr_landmark: to.landmark, to_name: d.to_name, to_phone: d.to_phone ? A.normPhone(d.to_phone) : null, payer: d.payer });
-          A.go('/errand/' + e.id, true);
+          A.track('errand', kind); A.go('/errand/' + e.id, true);
         } catch (err) { A.fail(err); busy = false; b.disabled = false }
       };
     };

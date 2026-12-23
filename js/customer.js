@@ -46,6 +46,7 @@
       const t = qtxt; let r = null; try { r = await A.api.search(t) } catch (e) { }
       if (t !== qtxt || !r) return;
       const ps = r.products || [];
+      clearTimeout(A._trkS); A._trkS = setTimeout(() => { if (t === qtxt) A.track(ps.length || (r.shops || []).length ? 'search' : 'search0', t) }, 1500);
       box.innerHTML = ps.length ? '<p class="lbl" style="margin-top:14px">مواد بالمحلات <span class="num">' + ps.length + '</span></p><div class="card" style="padding:2px 14px">' + ps.map(p => '<button type="button" data-sp="' + p.id + '" data-ss="' + p.shop_id + '" class="row" style="width:100%;border:0;background:none;text-align:right;color:inherit;gap:12px;padding:10px 0;border-bottom:1px solid #F0EBE1;' + (p.available ? '' : 'opacity:.55') + '">' +
         (p.image_url ? '<span class="photo" style="flex:none;width:54px;height:54px;border-radius:14px;background-image:url(\'' + esc(p.image_url) + '\')"></span>' : '<span class="ico" style="flex:none;width:54px;height:54px;border-radius:14px">' + I('bag', 24, '#0B7F7B') + '</span>') +
         '<span class="grow" style="min-width:0"><b style="display:block">' + esc(p.name) + '</b><span class="small muted">' + esc(p.shop_name || '') + '</span>' + (p.available ? '' : ' <span class="pill sand" style="height:22px;font-size:11px">خلصانة</span>') + '</span><b class="small" style="color:#0B7F7B;white-space:nowrap">' + money(p.price) + '</b></button>').join('') + '</div>'
@@ -126,6 +127,7 @@
     const addr = await ensureAddress();
     const { cats, prods } = await A.api.menu(id);
     const promos = (await A.api.promos().catch(() => [])).filter(p => p.shop_id === id);
+    A.track('shop', id);
     const shopCps = (await A.api.myCoupons(id).catch(() => [])).sort((a, b) => (b.shop_id === id) - (a.shop_id === id)).slice(0, 4);
     const groups = cats.map(c => ({ c, items: prods.filter(p => p.category_id === c.id) })).filter(g => g.items.length);
     const loose = prods.filter(p => !p.category_id || !cats.find(c => c.id === p.category_id));
@@ -222,6 +224,7 @@
     let when = (() => { const t = A.store.get('cartWhen', 0); return t && t > Date.now() + 20 * 6e4 && shop && A.shopOpenAt(shop, new Date(t)) ? new Date(t) : null })();
     const openNow = shop && A.shopOpenNow(shop);
     const el = A.view('<div class="spin"></div>', false);
+    A.track('checkout', S.cart.shopId);
     // كوبون الخصم: الكود ينحفظ ويّا السلة، والكوبونات المتاحة لهذا المحل
     let code = A.store.get('cartCode', ''), cpMsg = '', cps = [];
     try { cps = (await A.api.myCoupons(S.cart.shopId)) || [] } catch (e) { }

@@ -220,7 +220,7 @@
     async addAddress(a) { const r = Object.assign({ id: uid(), user_id: db.session, created_at: now(), is_default: true }, a); db.addresses.unshift(r); save(); return clone(r) },
     async shops() { await wait(); return clone(db.shops.filter(s => s.status === 'active').sort((a, b) => a.sort - b.sort)) },
     async shopById(id) { const s = db.shops.find(s => s.id === id && (s.status === 'active' || s.owner_id === db.session || isAdmin())); return s ? clone(s) : null },
-    async menu(shopId) { await wait(); const own = shopCan(shopId, 'menu') || isAdmin(); return { cats: clone(db.categories.filter(c => c.shop_id === shopId).sort((a, b) => a.sort - b.sort)), prods: clone(db.products.filter(p => p.shop_id === shopId && (own || !p.hidden)).sort((a, b) => a.sort - b.sort)) } },
+    async menu(shopId) { await wait(); const own = shopCan(shopId, 'menu') || isAdmin(); return { cats: clone(db.categories.filter(c => c.shop_id === shopId).sort((a, b) => a.sort - b.sort)), prods: clone(db.products.filter(p => p.shop_id === shopId && (own || (!p.hidden && (p.review || 'ok') === 'ok'))).sort((a, b) => a.sort - b.sort)) } },
     async promos() { return db.promos.filter(p => p.active).map(p => Object.assign(clone(p), { shops: clone(db.shops.find(s => s.id === p.shop_id)) })) },
     async quote(shopId, items, lat, lng, code) {
       const sub = items.reduce((a, it) => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); return a + (p ? unitOf(p, it.opts).unit * it.qty : 0) }, 0);
@@ -239,7 +239,7 @@
       const q = nz(String(text || '').trim()); if (q.length < 2) return { shops: [], products: [] };
       const act = db.shops.filter(s => s.status === 'active');
       return clone({ shops: act.filter(s => nz(s.name).includes(q)).slice(0, 10).map(s => ({ id: s.id, name: s.name, type: s.type, logo_url: s.logo_url, is_open: s.is_open })),
-        products: db.products.filter(p => !p.hidden && act.some(s => s.id === p.shop_id) && (nz(p.name).includes(q) || nz(p.description).includes(q)))
+        products: db.products.filter(p => !p.hidden && (p.review || 'ok') === 'ok' && act.some(s => s.id === p.shop_id) && (nz(p.name).includes(q) || nz(p.description).includes(q)))
           .sort((a, b) => (b.available - a.available) || (nz(b.name).startsWith(q) - nz(a.name).startsWith(q)) || a.name.length - b.name.length).slice(0, 40)
           .map(p => { const s = act.find(x => x.id === p.shop_id); return { id: p.id, name: p.name, price: p.price, was_price: p.was_price, image_url: p.image_url, available: p.available, shop_id: p.shop_id, shop_name: s.name, shop_logo: s.logo_url, shop_type: s.type } }) });
     },
@@ -256,7 +256,7 @@
       if (!s.is_open) err('المحل مسدود هسه'); if (s.owner_id === u.id) err('ما تگدر تطلب من محلك');
       if (!when) { if (!App.shopOpenAt(s, new Date())) err('المحل مسدود هسه — تگدر تحجز لوقت يكون مفتوح بيه') }
       else { const w = new Date(when); if (w < Date.now() + 20 * 6e4) err('اختار وقت بعد 20 دقيقة على الأقل'); if (w > Date.now() + 2 * 864e5) err('تگدر تحجز لحد يومين بس'); if (!App.shopOpenAt(s, w)) err('المحل مسدود بهذا الوقت') }
-      let sub = 0; items.forEach(it => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); if (!p || p.hidden) err('أكلة مو موجودة'); if (!p.available) err('«' + p.name + '» خلصانة هسه'); const u = unitOf(p, it.opts); sub += u.unit * it.qty });
+      let sub = 0; items.forEach(it => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); if (!p || p.hidden || (p.review || 'ok') !== 'ok') err('أكلة مو موجودة'); if (!p.available) err('«' + p.name + '» خلصانة هسه'); const u = unitOf(p, it.opts); sub += u.unit * it.qty });
       const num = db.orders.filter(o => o.shop_id === shopId).reduce((a, o) => Math.max(a, o.number), 0) + 1;
       const o = { id: uid(), number: num, customer_id: u.id, shop_id: shopId, driver_id: null, status: 'pending', customer_name: u.name, customer_phone: u.phone, addr_lat: addr.lat, addr_lng: addr.lng, addr_label: addr.label, addr_landmark: addr.landmark, note: note || null, items_total: sub, delivery_fee: fee(addr.lat, addr.lng), service_fee: db.settings.service_fee, commission: Math.round(sub * db.settings.commission_rate), prep_minutes: null, created_at: now(), shop_cash_paid: false, commission_settled: false, service_settled: false, rating: null };
       const cp = cpPick(code, shopId, u.id, sub, o.delivery_fee); if (cp.err) err(cp.err);
@@ -331,7 +331,9 @@
     async confirmCash(shopId, driverId) { let n = 0; db.orders.forEach(o => { if (o.shop_id === shopId && o.driver_id === driverId && o.status === 'delivered' && !o.shop_cash_paid) { o.shop_cash_paid = true; o.shop_cash_at = now(); n++ } }); save(); return n },
     async saveCategory(c) { if (c.id) { Object.assign(db.categories.find(x => x.id === c.id), c) } else { c = Object.assign({ id: uid(), sort: 0 }, c); db.categories.push(c) } save(); return clone(c) },
     async deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); db.products.forEach(p => { if (p.category_id === id) p.category_id = null }); save() },
-    async saveProduct(p) { { const ex = p.id && db.products.find(x => x.id === p.id), sid = ex ? ex.shop_id : p.shop_id; if (!shopCan(sid, ex ? 'menu' : 'price')) err('ما عندك صلاحية'); if (ex && !shopCan(sid, 'price') && (Number(p.price) !== Number(ex.price) || JSON.stringify(p.options || []) !== JSON.stringify(ex.options || []))) err('ما عندك صلاحية تغيّر الأسعار'); if (ex && Number(p.price) !== Number(ex.price)) audit(sid, 'product', 'غيّر سعر «' + ex.name + '» من ' + fmtN(ex.price) + ' إلى ' + fmtN(p.price)); if (!ex) audit(sid, 'product', 'ضاف «' + p.name + '» بسعر ' + fmtN(p.price)) } p = cleanOpts(Object.assign({}, p)); delete p._k; if (p.was_price && (p.was_price <= p.price || (p.options || []).some(g => g.t === 'size'))) p.was_price = null; if (p.id) { Object.assign(db.products.find(x => x.id === p.id), p) } else { p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now() }, p); db.products.push(p) } save(); return clone(p) },
+    async saveProduct(p) { { const ex = p.id && db.products.find(x => x.id === p.id), sid = ex ? ex.shop_id : p.shop_id; if (!shopCan(sid, ex ? 'menu' : 'price')) err('ما عندك صلاحية'); if (ex && !shopCan(sid, 'price') && (Number(p.price) !== Number(ex.price) || JSON.stringify(p.options || []) !== JSON.stringify(ex.options || []))) err('ما عندك صلاحية تغيّر الأسعار'); if (ex && Number(p.price) !== Number(ex.price)) audit(sid, 'product', 'غيّر سعر «' + ex.name + '» من ' + fmtN(ex.price) + ' إلى ' + fmtN(p.price)); if (!ex) audit(sid, 'product', 'ضاف «' + p.name + '» بسعر ' + fmtN(p.price)) } p = cleanOpts(Object.assign({}, p)); delete p._k; if (p.was_price && (p.was_price <= p.price || (p.options || []).some(g => g.t === 'size'))) p.was_price = null; const stf = can('shops'); delete p.review; delete p.review_note;
+      if (p.id) { const ex = db.products.find(x => x.id === p.id); if (!stf && ex.review === 'rejected' && (ex.name !== p.name || ex.price !== p.price || (ex.image_url || '') !== (p.image_url || '') || (ex.description || '') !== (p.description || ''))) p.review = 'pending'; Object.assign(ex, p) }
+      else { const sh = db.shops.find(x => x.id === p.shop_id) || {}; p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now(), review: !stf && db.settings.prod_review !== false && !sh.auto_approve ? 'pending' : 'ok' }, p); db.products.push(p) } save(); return clone(p) },
     async setAvailable(id, v) { const p = db.products.find(p => p.id === id); if (p.available !== v) audit(p.shop_id, 'product', (v ? 'رجّع «' + p.name + '» متوفر' : 'خلّص «' + p.name + '»')); p.available = v; save() },
     async deleteProduct(id) { db.products = db.products.filter(p => p.id !== id); save() },
     async myDriver() { const d = db.drivers.find(d => d.id === db.session); return d ? clone(d) : null },
@@ -470,6 +472,28 @@
       audit(null, 'broadcast', 'دز إشعار «' + title + '» لـ ' + n); save(); return { n };
     },
     async broadcasts() { return clone(db.broadcasts) },
+    async reviewList() { if (!can('shops')) err('للإدارة بس'); return clone(db.products.filter(p => p.review === 'pending' || p.review === 'rejected').map(p => { const sh = db.shops.find(x => x.id === p.shop_id) || {}, c = db.categories.find(x => x.id === p.category_id); return Object.assign({}, p, { shop_name: sh.name, shop_logo: sh.logo_url, auto_approve: !!sh.auto_approve, category: c ? c.name : null }) })) },
+    async reviewDecide(ids, ok, note) { if (!can('shops')) err('للإدارة بس'); if (!ok && !String(note || '').trim()) err('اكتب سبب الرفض (يوصل للمحل)'); let n = 0; db.products.filter(p => ids.includes(p.id)).forEach(p => { p.review = ok ? 'ok' : 'rejected'; p.review_note = ok ? null : note; n++; audit(p.shop_id, 'product', (ok ? 'وافق على «' : 'رفض «') + p.name + '»') }); save(); return n },
+    async setAutoApprove(shop, on) { if (!can('shops')) err('للإدارة بس'); const sh = db.shops.find(x => x.id === shop); if (sh) sh.auto_approve = !!on; save() },
+    async stuck() {
+      if (!can('orders') && !can('drivers')) err('للإدارة بس'); const t = Date.now(), m = x => Math.round((t - new Date(x).getTime()) / 6e4), out = [];
+      db.orders.filter(o => ['pending', 'accepted', 'ready', 'picked'].includes(o.status)).forEach(o => { const s = db.shops.find(x => x.id === o.shop_id) || {}, d = db.drivers.find(x => x.id === o.driver_id), base = { id: o.id, number: o.number, kind: 'order', shop: s.name, shop_phone: s.phone, customer_phone: o.customer_phone, status: o.status };
+        if (o.status === 'pending' && m(o.created_at) > 5) out.push(Object.assign(base, { stage: 'pending', mins: m(o.created_at), title: 'المحل ما قبل الطلب', text: s.name + ' · طلب ' + o.number + ' ينتظر القبول' }));
+        else if (['accepted', 'ready'].includes(o.status) && !o.driver_id && m(o.ready_at || o.accepted_at) > 10) out.push(Object.assign(base, { stage: 'nodriver', mins: m(o.ready_at || o.accepted_at), title: 'ماكو سائق أخذ الطلب', text: s.name + ' · طلب ' + o.number + ' بلا سائق' }));
+        else if (o.status === 'picked' && m(o.picked_at) > 35) out.push(Object.assign(base, { stage: 'road', mins: m(o.picked_at), title: 'طوّل بالطريق', text: s.name + ' · طلب ' + o.number + (d ? ' · ' + d.full_name : '') })) });
+      db.errands.filter(e => e.status === 'pending' && m(e.created_at) > 10).forEach(e => out.push({ id: e.id, number: e.no, kind: 'errand', shop: 'اطلب أي شي', customer_phone: e.customer_phone, stage: 'nodriver', mins: m(e.created_at), title: 'ماكو سائق أخذ «' + (e.kind === 'buy' ? 'اطلب أي شي' : 'وصّل غرض') + '»', text: 'رقم ' + e.no + ' · ' + (e.customer_name || '') }));
+      return out.sort((a, b) => b.mins - a.mins);
+    },
+    async track(kind, ref) { const u = me(); if (!u) return; db.usage = db.usage || []; const day = new Date().toISOString().slice(0, 10), k = db.usage.find(x => x.day === day && x.user_id === u.id && x.kind === kind && x.ref === (ref || '')); if (k) k.n++; else db.usage.push({ day, user_id: u.id, kind, ref: ref || '', n: 1 }); save() },
+    async usage(days) {
+      if (!isAdmin()) err('للإدارة بس'); const U = db.usage || [], n = days || 14, D = [];
+      for (let i = n - 1; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); D.push({ d, users: new Set(U.filter(x => x.day === d).map(x => x.user_id)).size + (i ? Math.round(3 + Math.sin(i) * 2) : 0), new_users: i % 3 ? 1 : 0, orders: db.orders.filter(o => o.created_at.slice(0, 10) === d).length }) }
+      const du = k => new Set(U.filter(x => !k || x.kind === k).map(x => x.user_id)).size;
+      const pl = {}; U.filter(x => x.kind === 'open').forEach(x => { pl[x.ref] = (pl[x.ref] || 0) + 1 });
+      const shops = db.shops.filter(s => s.status === 'active').map(s => ({ id: s.id, name: s.name, views: new Set(U.filter(x => x.kind === 'shop' && x.ref === s.id).map(x => x.user_id)).size, orders: db.orders.filter(o => o.shop_id === s.id).length, buyers: new Set(db.orders.filter(o => o.shop_id === s.id).map(o => o.customer_id)).size })).filter(s => s.views).sort((a, b) => b.views - a.views);
+      const sq = {}; U.filter(x => x.kind === 'search' || x.kind === 'search0').forEach(x => { sq[x.ref] = sq[x.ref] || { q: x.ref, n: 0, empty: false }; sq[x.ref].n++; if (x.kind === 'search0') sq[x.ref].empty = true });
+      return { days: D, funnel: { open: du('open'), shop: du('shop'), cart: du('cart'), checkout: du('checkout'), order: new Set(db.orders.map(o => o.customer_id)).size }, platforms: pl, shops, searches: Object.values(sq).sort((a, b) => b.n - a.n).slice(0, 20), roles: { customers: du('open'), drivers: 0, shops: 0 }, total_users: db.profiles.length };
+    },
     // «اطلب أي شي» و«وصّل غرض»
     async errandQuote(fl, fg, tl, tg) { return { delivery_fee: Math.max(fee(tl, tg), fl == null ? 0 : fee(fl, fg)), service_fee: db.settings.service_fee, open: db.settings.errands_open !== false } },
     async errandCreate(p) {

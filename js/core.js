@@ -267,6 +267,13 @@
     async errandCancel(id, why) { return q(sb.rpc('errand_cancel', { p_id: id, p_reason: why || null })) },
     async errandRate(id, n) { return q(sb.rpc('errand_rate', { p_id: id, p_stars: n })) },
     async adminErrands(days) { return q(sb.rpc('admin_errands', { p_days: days || 3 })) },
+    // موافقة المواد، الواكفة، الاستعمال
+    async reviewList() { return q(sb.rpc('admin_review_list')) },
+    async reviewDecide(ids, ok, note) { return q(sb.rpc('admin_review_decide', { p_ids: ids, p_ok: ok, p_note: note || null })) },
+    async setAutoApprove(shop, on) { return q(sb.rpc('admin_set_auto_approve', { p_shop: shop, p_on: on })) },
+    async stuck() { return q(sb.rpc('admin_stuck')) },
+    async track(kind, ref) { try { await sb.rpc('track', { p_kind: kind, p_ref: ref || null }) } catch (e) { } },
+    async usage(days) { return q(sb.rpc('admin_usage', { p_days: days || 14 })) },
     // كوبونات الخصم
     async adminCoupons() { return q(sb.rpc('admin_coupons')) },
     async saveCoupon(c) { return q(sb.rpc('admin_coupon_save', { p: c })) },
@@ -517,6 +524,7 @@
   function cartAdd(shop, p, d, sel) {
     if (S.cart.shopId && S.cart.shopId !== shop.id && cartCount() > 0) return false;
     if (S.cart.shopId !== shop.id) S.cart = { shopId: shop.id, shopName: shop.name, items: {} };
+    if (!cartCount()) track('cart', shop.id);
     const k = cartKey(p.id, sel), u = optUnit(p, sel);
     const it = S.cart.items[k] || { key: k, id: p.id, name: p.name, qty: 0, image: p.image_url };
     Object.assign(it, { key: k, price: u.unit, label: u.label, opts: sel || [] });
@@ -600,6 +608,7 @@
     S.user = await App.api.session();
     S.profile = S.user ? await App.api.profile() : null;
     try { S.settings = await App.api.settings() } catch (e) { }
+    if (S.profile) track('open');
   }
   async function start() {
     if (MOCK) App.api = window.MockAPI;
@@ -616,9 +625,19 @@
     if (!location.hash || location.hash === '#/') go(home(), true); else render();
   }
 
+  // إحصائيات الاستعمال (بدون انتظار، وما توقف شي إذا فشلت)
+  function track(kind, ref) {
+    try {
+      if (!S.profile) return;
+      if (kind === 'open') { const d = new Date().toDateString(); if (store.get('trkOpen', '') === d + S.profile.id) return; store.set('trkOpen', d + S.profile.id);
+        const ua = navigator.userAgent || '', inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+        ref = (/android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'ios' : 'desktop') + '-' + (inst ? 'app' : 'web') }
+      if (App.api.track) App.api.track(kind, ref);
+    } catch (e) { }
+  }
   window.App = {
     S, MOCK, api: Real, $, $$, esc, fmt, money, store, toast, fail, errMsg, hm, dayLabel, distM, km, STATUS, TYPES, TYPE_ICON,
     normPhone, showPhone, Ring, makeMap, loadLeaflet, myLocation, sheet, ask, overlay, swipe, swipeHTML, route, go, render, view,
-    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, cartQtyOf, optUnit, hasOpts, itemName, optionSheet, pickProduct, liveItems, LEVELS, levelPill, offerTurn, isOwner, can, isStaff, canPath, uploadPhoto, pickPhoto, shrink, loadMe, start
+    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, cartQtyOf, optUnit, hasOpts, itemName, optionSheet, pickProduct, liveItems, LEVELS, levelPill, offerTurn, isOwner, can, isStaff, canPath, uploadPhoto, pickPhoto, shrink, loadMe, start, track
   };
 })();
