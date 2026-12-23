@@ -41,6 +41,9 @@
     return db;
   }
   let db; try { db = JSON.parse(localStorage.getItem(K)) || seed() } catch (e) { db = seed() }
+  // نسخة التجربة (مو ?mock=1 مال الفحص): الحسابات الجاهزة إلها كلمة مرور 123456، حتى الدخول يبين مثل الحقيقي
+  const PREVIEW = !!(window.FOURAT && window.FOURAT.MOCK) && !/[?&]mock=1/.test(location.search);
+  if (PREVIEW && !db.pwSeed) { db.profiles.forEach(p => { if (/^964770000000[0-9]$/.test(p.phone) && !p.pw) p.pw = '123456' }); db.pwSeed = true }
   db.order_asks = db.order_asks || []; db.banners = db.banners || []; db.payments = db.payments || []; db.support = db.support || []; db.payNo = db.payNo || 0;
   db.profiles.forEach(p => { p.staff_perms = p.staff_perms || [] });
   db.orders.forEach(o => { if (o.app_cash == null) { o.discount = o.discount || 0; o.disc_shop = o.disc_shop || 0; o.shop_cash = o.items_total - o.disc_shop; o.app_cash = o.service_fee - o.discount + o.disc_shop } });
@@ -652,7 +655,8 @@
     async uploadFcmKey() { db.fcmKey = true; save() },
     watch(table, filter, cb) { const s = { table, filter, cb }; subs.push(s); return () => { const i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1) } },
     // للتجربة: ترجيع كلشي من الأول
-    reset() { db = seed(); save() }
+    PREVIEW_PW: PREVIEW,
+    reset() { db = seed(); if (PREVIEW) { db.profiles.forEach(p => { if (/^964770000000[0-9]$/.test(p.phone)) p.pw = '123456' }); db.pwSeed = true } save() }
   };
   window.MockAPI = M;
 })();

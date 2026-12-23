@@ -88,7 +88,7 @@
         '<button type="button" id="forgot" class="link" style="background:none;border:0;padding:8px 4px 0;font-size:14px">نسيت كلمة المرور؟</button></div>' : '') +
       '<button class="btn mt" id="send" style="height:60px;border-radius:20px">' + (NO_OTP ? 'ادخل' : 'أرسل الرمز على الواتساب') + ' ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
       '<p class="tiny muted" style="text-align:center;margin:12px 0 0">من تدخل، يعني موافق على <a href="#/terms">الشروط</a> و<a href="#/privacy">الخصوصية</a></p>' +
-      (A.MOCK ? '<p class="tiny" style="text-align:center;color:#C2410C">وضع التجربة: أي رقم، والرمز 1234</p>' : '') + '</div>', false);
+      (A.MOCK ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">' + (window.MockAPI && MockAPI.PREVIEW_PW ? 'نسخة تجربة: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق<br>كلمة المرور لكلهم: <b class="num">123456</b>' : 'وضع التجربة: اكتب أي رقم وادخل') + '</p>' : '') + '</div>', false);
     A.$$('.rt', el).forEach(b => b.onclick = () => { role = b.dataset.r; A.$$('.rt', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))) });
     const ph = A.$('#ph', el); ph.value = A.store.get('lastPhone', '') ? A.showPhone(A.store.get('lastPhone', '')).slice(1) : '';
     const send = A.$('#send', el);
