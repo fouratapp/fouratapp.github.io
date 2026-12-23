@@ -472,6 +472,37 @@
       audit(null, 'broadcast', 'دز إشعار «' + title + '» لـ ' + n); save(); return { n };
     },
     async broadcasts() { return clone(db.broadcasts) },
+    // الفواتير الشهرية
+    async adminInvoices(party, month) {
+      if (!can('money')) err('للإدارة بس'); const mk = String(month).slice(0, 7), inM = x => String(x || '').slice(0, 7) === mk;
+      if (party === 'shop') { const g = {}; db.orders.filter(o => o.status === 'delivered' && inM(o.delivered_at)).forEach(o => { const s = db.shops.find(x => x.id === o.shop_id) || {}; const r = g[o.shop_id] = g[o.shop_id] || { id: o.shop_id, name: s.name, phone: s.phone, orders: 0, sales: 0, disc_shop: 0, due: 0, paid: 0, remaining: 0 }; r.orders++; r.sales += o.items_total; r.disc_shop += o.disc_shop || 0; r.due += o.commission; if (o.commission_settled) r.paid += o.commission; else r.remaining += o.commission }); return Object.values(g).sort((a, b) => b.remaining - a.remaining) }
+      const g = {}; const add = (id, fee, amt, st) => { const d = db.drivers.find(x => x.id === id) || {}, p = db.profiles.find(x => x.id === id) || {}; const r = g[id] = g[id] || { id, name: d.full_name, phone: p.phone, orders: 0, fees: 0, due: 0, paid: 0, remaining: 0 }; r.orders++; r.fees += fee; r.due += amt; if (st) r.paid += amt; else r.remaining += amt };
+      db.orders.filter(o => o.status === 'delivered' && o.driver_id && inM(o.delivered_at)).forEach(o => add(o.driver_id, o.delivery_fee, o.app_cash ?? o.service_fee, o.service_settled));
+      db.errands.filter(e => e.status === 'delivered' && inM(e.delivered_at)).forEach(e => add(e.driver_id, e.delivery_fee, e.service_fee, e.service_settled));
+      return Object.values(g).sort((a, b) => b.remaining - a.remaining);
+    },
+    async invoice(party, id, month) {
+      const mk = String(month).slice(0, 7), inM = x => String(x || '').slice(0, 7) === mk, day = x => String(x).slice(0, 10), days = {};
+      if (party === 'shop') {
+        const os = db.orders.filter(o => o.shop_id === id && o.status === 'delivered' && inM(o.delivered_at)), sh = db.shops.find(x => x.id === id) || {};
+        os.forEach(o => { const d = days[day(o.delivered_at)] = days[day(o.delivered_at)] || { d: day(o.delivered_at), n: 0, sales: 0, due: 0, paid: true }; d.n++; d.sales += o.items_total; d.due += o.commission; d.paid = d.paid && o.commission_settled });
+        const sm = k => os.reduce((a, o) => a + (o[k] || 0), 0);
+        return { party, id, month: mk + '-01', name: sh.name, phone: sh.phone, no: 'F-' + mk.slice(2).replace('-', '') + '-' + id.slice(0, 4).toUpperCase(), rate: db.settings.commission_rate, pay_days: db.settings.pay_days || 7,
+          sum: { orders: os.length, sales: sm('items_total'), disc_shop: sm('disc_shop'), due: sm('commission'), paid: os.filter(o => o.commission_settled).reduce((a, o) => a + o.commission, 0), remaining: os.filter(o => !o.commission_settled).reduce((a, o) => a + o.commission, 0) },
+          days: Object.values(days).sort((a, b) => a.d.localeCompare(b.d)), payments: db.payments.filter(p => p.party === 'shop' && p.party_id === id && inM(p.created_at)) };
+      }
+      const rows = db.orders.filter(o => o.driver_id === id && o.status === 'delivered' && inM(o.delivered_at)).map(o => ({ at: o.delivered_at, fee: o.delivery_fee, amt: o.app_cash ?? o.service_fee, st: o.service_settled, disc: (o.discount || 0) - (o.disc_shop || 0) }))
+        .concat(db.errands.filter(e => e.driver_id === id && e.status === 'delivered' && inM(e.delivered_at)).map(e => ({ at: e.delivered_at, fee: e.delivery_fee, amt: e.service_fee, st: e.service_settled, disc: 0 })));
+      rows.forEach(o => { const d = days[day(o.at)] = days[day(o.at)] || { d: day(o.at), n: 0, fees: 0, due: 0, paid: true }; d.n++; d.fees += o.fee; d.due += o.amt; d.paid = d.paid && o.st });
+      const dr = db.drivers.find(x => x.id === id) || {}, pr = db.profiles.find(x => x.id === id) || {};
+      return { party, id, month: mk + '-01', name: dr.full_name, phone: pr.phone, no: 'D-' + mk.slice(2).replace('-', '') + '-' + id.slice(0, 4).toUpperCase(), pay_days: db.settings.pay_days || 7,
+        sum: { orders: rows.length, fees: rows.reduce((a, o) => a + o.fee, 0), disc_app: rows.reduce((a, o) => a + o.disc, 0), due: rows.reduce((a, o) => a + o.amt, 0), paid: rows.filter(o => o.st).reduce((a, o) => a + o.amt, 0), remaining: rows.filter(o => !o.st).reduce((a, o) => a + o.amt, 0) },
+        days: Object.values(days).sort((a, b) => a.d.localeCompare(b.d)), payments: db.payments.filter(p => p.party === 'driver' && p.party_id === id && inM(p.created_at)) };
+    },
+    async myInvoices(party, id) {
+      const ms = new Set((party === 'shop' ? db.orders.filter(o => o.shop_id === id && o.status === 'delivered') : db.orders.filter(o => o.driver_id === id && o.status === 'delivered').concat(db.errands.filter(e => e.driver_id === id && e.status === 'delivered'))).map(o => String(o.delivered_at).slice(0, 7)));
+      const out = []; for (const m of [...ms].sort().reverse()) { const v = await M.invoice(party, id, m + '-01'); out.push(Object.assign({ month: m + '-01' }, v.sum)) } return out;
+    },
     async reviewList() { if (!can('shops')) err('للإدارة بس'); return clone(db.products.filter(p => p.review === 'pending' || p.review === 'rejected').map(p => { const sh = db.shops.find(x => x.id === p.shop_id) || {}, c = db.categories.find(x => x.id === p.category_id); return Object.assign({}, p, { shop_name: sh.name, shop_logo: sh.logo_url, auto_approve: !!sh.auto_approve, category: c ? c.name : null }) })) },
     async reviewDecide(ids, ok, note) { if (!can('shops')) err('للإدارة بس'); if (!ok && !String(note || '').trim()) err('اكتب سبب الرفض (يوصل للمحل)'); let n = 0; db.products.filter(p => ids.includes(p.id)).forEach(p => { p.review = ok ? 'ok' : 'rejected'; p.review_note = ok ? null : note; n++; audit(p.shop_id, 'product', (ok ? 'وافق على «' : 'رفض «') + p.name + '»') }); save(); return n },
     async setAutoApprove(shop, on) { if (!can('shops')) err('للإدارة بس'); const sh = db.shops.find(x => x.id === shop); if (sh) sh.auto_approve = !!on; save() },

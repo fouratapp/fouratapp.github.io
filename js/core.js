@@ -267,6 +267,10 @@
     async errandCancel(id, why) { return q(sb.rpc('errand_cancel', { p_id: id, p_reason: why || null })) },
     async errandRate(id, n) { return q(sb.rpc('errand_rate', { p_id: id, p_stars: n })) },
     async adminErrands(days) { return q(sb.rpc('admin_errands', { p_days: days || 3 })) },
+    // الفواتير الشهرية
+    async adminInvoices(party, month) { return q(sb.rpc('admin_invoices', { p_party: party, p_month: month })) },
+    async invoice(party, id, month) { return q(sb.rpc('invoice', { p_party: party, p_id: id, p_month: month })) },
+    async myInvoices(party, id) { return q(sb.rpc('my_invoices', { p_party: party, p_id: id })) },
     // موافقة المواد، الواكفة، الاستعمال
     async reviewList() { return q(sb.rpc('admin_review_list')) },
     async reviewDecide(ids, ok, note) { return q(sb.rpc('admin_review_decide', { p_ids: ids, p_ok: ok, p_note: note || null })) },
