@@ -143,6 +143,7 @@
     async quote(shopId, items, lat, lng, code) { return q(sb.rpc('quote_order', { p_shop: shopId, p_items: items, p_lat: lat, p_lng: lng, p_code: code || null })) },
     async placeOrder(shopId, items, addr, note, when, code) { return q(sb.rpc('place_order', { p_shop: shopId, p_items: items, p_address: addr, p_note: note || null, p_when: when || null, p_code: code || null })) },
     async myCoupons(shopId) { return q(sb.rpc('my_coupons', { p_shop: shopId || null })) },
+    async myStamps(shopId) { return q(sb.rpc('my_stamps', { p_shop: shopId || null })) },
     async search(text) { return q(sb.rpc('search_all', { p_q: text })) },
     async topProducts(shopId, n) { return q(sb.rpc('top_products', { p_shop: shopId || null, p_limit: n || 12 })) },
     async myOrders() { const u = await Real.session(); return q(sb.from('orders').select('*, shops(name,logo_url), order_items(*)').eq('customer_id', u.id).order('created_at', { ascending: false }).limit(60)) },
