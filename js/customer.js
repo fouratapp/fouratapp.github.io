@@ -423,7 +423,7 @@
       '<div class="pad overlap"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="text-align:center"><b class="t" style="font-size:28px">' + orders.length + '</b><br><span class="small muted">طلب</span></div><div class="card" style="text-align:center"><b class="t" style="font-size:28px">' + ads.length + '</b><br><span class="small muted">عنوان</span></div></div>' +
       (A.isStaff() ? '<button class="card row mt" id="r-adm" style="width:100%;border:0;text-align:right;background:#0F2A44;color:#fff;gap:12px"><span class="ico" style="background:#1BB5B0">' + I('lock', 20, '#0F2A44') + '</span><span class="grow"><b>' + (p.is_admin ? 'لوحة الإدارة' : 'لوحة الفريق') + '</b><br><span class="small" style="color:#B9CCDB">' + (p.is_admin ? 'المؤسس — كل الصلاحيات' : esc(A.permTxt ? A.permTxt(p.staff_perms) : '')) + '</span></span>' + I('chev', 18, '#1BB5B0', 2.4) + '</button>' : '') +
       (work.length ? '<button class="card row mt" id="r-wk" style="width:100%;border:0;text-align:right;background:#E3F6F4;box-shadow:none;gap:12px">' + A.logoBox(work[0], 44, 14) + '<span class="grow"><b>شغلك ب' + esc(work[0].name) + (work.length > 1 ? ' <span class="small muted">+' + (work.length - 1) + '</span>' : '') + '</b><br><span class="small muted">' + (work[0].manager ? 'مدير' : 'موظف') + ' — دوس وادخل للمحل</span></span>' + I('chev', 18, '#0B7F7B', 2.4) + '</button>' : '') +
-      '<div class="card mt" style="padding:4px 18px">' + row('pin', 'عناويني', 'r-ad') + row('edit', 'غيّر اسمك', 'r-nm') + A.supportRow('r-sup') + row('info', 'الشروط والخصوصية', 'r-tr') + '</div>' +
+      '<div class="card mt" style="padding:4px 18px">' + row('pin', 'عناويني', 'r-ad') + row('edit', 'غيّر اسمك', 'r-nm') + A.passRow('r-pw') + A.supportRow('r-sup') + row('info', 'الشروط والخصوصية', 'r-tr') + '</div>' +
       '<div class="card mt" style="padding:4px 18px">' + row('shop', 'عندك محل؟ سجّله بفرات', 'r-sh') + row('moto', 'تريد تصير سائق؟', 'r-dr') + row('out', 'اطلع من الحساب', 'r-out', true) + '</div>' +
       '<p class="tiny muted" style="text-align:center;margin-top:16px">فرات <span class="num">' + window.FOURAT.VERSION + '</span></p></div>';
     const R = id => A.$('#' + id);
@@ -431,7 +431,7 @@
     R('r-nm').onclick = () => A.sheet('<h2 class="t t2">اسمك</h2><label class="field mt">' + I('user', 20, '#0B7F7B') + '<input id="nn" value="' + esc(p.name || '') + '"></label><button class="btn mt" id="sv">احفظ</button>', (e, c) => { A.$('#sv', e).onclick = async () => { const v = A.$('#nn', e).value.trim(); if (v.length < 2) return; try { await A.api.setName(v); await A.loadMe(); c(); A.render() } catch (x) { A.fail(x) } } });
     R('r-tr').onclick = () => A.go('/terms');
     if (R('r-adm')) R('r-adm').onclick = () => { A.setRole('admin'); A.go('/a/home') };
-    A.bindSupportRow(A.$('#app'), 'r-sup', 'customer');
+    A.bindSupportRow(A.$('#app'), 'r-sup', 'customer'); A.bindPassRow(A.$('#app'), 'r-pw');
     R('r-sh').onclick = () => { A.store.del('shopId'); A.setRole('shop'); if (myShops.length && !myShops.some(x => x.owner)) A.go('/join-shop'); else A.afterLogin() };
     if (R('r-wk')) R('r-wk').onclick = () => { A.store.set('shopId', work[0].id); A.setRole('shop'); A.afterLogin() };
     R('r-dr').onclick = () => { A.setRole('driver'); A.afterLogin() };

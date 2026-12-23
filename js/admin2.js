@@ -162,7 +162,13 @@
       '<div class="row mt" style="gap:8px"><a class="btn ghost grow" href="tel:+' + esc(c.phone) + '">' + I('phone', 18) + 'اتصل</a><a class="btn ghost grow" target="_blank" rel="noopener" href="' + wa(c.phone) + '">' + I('chat', 18) + 'واتساب</a></div>' +
       (A.can('orders') ? '<button class="btn ghost mt" id="msg">' + I('chat', 18) + 'رسالة من الدعم</button>' : '') +
       '<p class="lbl mt">آخر طلباته</p><div id="co" class="card flat" style="padding:4px 14px"><div class="spin"></div></div>' +
+      (A.isOwner() && !c.is_admin && window.FOURAT.NO_OTP ? '<button class="btn ghost mt" id="rp">' + I('lock', 18) + 'صفّر كلمة المرور</button>' : '') +
       (c.is_admin || (c.staff && !A.isOwner()) ? '' : '<button class="btn ' + (c.blocked ? '' : 'red') + ' mt" id="bl">' + (c.blocked ? 'رجّع الحساب' : 'أوقف الحساب') + '</button>'), (el, close) => {
+        const rp = A.$('#rp', el); if (rp) rp.onclick = async () => {
+          close();
+          if (!(await A.ask('تصفّر كلمة مرور ' + (c.name || '') + '؟', 'من يدخل برقمه يختار كلمة جديدة. سوّيها بس إذا هو طلب منك.', 'صفّرها'))) return;
+          try { await A.api.resetPassword(c.id); A.toast('انصفّرت — خلّيه يدخل برقمه ويختار كلمة جديدة') } catch (e) { A.fail(e) }
+        };
         A.api.customerOrders(c.id).then(os => { A.$('#co', el).innerHTML = os.length ? os.map(o => '<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="small"><b>' + esc(o.shops && o.shops.name || '') + '</b> · <span class="num">' + o.number + '</span><br><span class="tiny muted">' + A.dayLabel(o.created_at) + ' ' + A.hm(o.created_at) + ' · ' + (A.STATUS[o.status] || '') + '</span></span><b class="num small">' + fmt(o.total) + '</b></div>').join('') : '<p class="small muted">ما طلب بعد</p>' }).catch(() => { A.$('#co', el).innerHTML = '' });
         const m = A.$('#msg', el); if (m) m.onclick = () => { close(); A.supportChat({ staff: true, uid: c.id, title: c.name || 'زبون', sub: A.showPhone(c.phone), phone: c.phone }) };
         const b = A.$('#bl', el); if (b) b.onclick = async () => {

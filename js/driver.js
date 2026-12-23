@@ -256,11 +256,11 @@
       '<div id="lvl"></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + month.length + '</b><br><span class="small muted">توصيلة هذا الشهر</span></div><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + days + '</b><br><span class="small muted">يوم شغل</span></div></div>' +
       '<div class="card"><div class="row">' + I('doc', 20, '#0B7F7B') + '<b class="grow">أوراقي</b><span class="pill tq">كلها تمام</span></div>' + ['الهوية', 'بطاقة السكن', d.vehicle === 'car' ? 'صورة السيارة' : 'صورة الماطور'].map(t => '<div class="row" style="height:40px;border-bottom:1px solid #F0EBE1"><span style="width:26px;height:26px;border-radius:50%;background:#E3F6F4;display:flex;align-items:center;justify-content:center">' + I('check', 14, '#0B7F7B', 3) + '</span><span class="grow">' + t + '</span><span class="small" style="color:#0B7F7B;font-weight:600">مقبولة</span></div>').join('') + '</div>' +
-      '<div class="card" style="padding:4px 18px">' + A.supportRow('sup') + '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">اطلب كزبون</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
+      '<div class="card" style="padding:4px 18px">' + A.supportRow('sup') + A.passRow('pwr') + '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">اطلب كزبون</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><b class="grow">اطلع من الحساب</b></button></div></div>', 'driver');
     A.$('#on', root).onclick = async () => { try { await A.api.setOnline(!d.online); d.online = !d.online; d.online ? startWatch() : stopWatch(); A.render() } catch (e) { A.fail(e) } };
     A.api.driverStats().then(k => { S.driver.level = k.level; const box = A.$('#lvl', root); if (box) box.innerHTML = levelCard(k) }).catch(() => { });
-    A.bindSupportRow(root, 'sup', 'driver');
+    A.bindSupportRow(root, 'sup', 'driver'); A.bindPassRow(root, 'pwr');
     A.$('#cust', root).onclick = () => { stopWatch(); A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = async () => { try { if (d.online) await A.api.setOnline(false) } catch (e) { } stopWatch(); A.logout() };
   });

@@ -106,6 +106,23 @@
       if (!r.data.session) throw new Error('التسجيل مو مفعّل بعد بالسيرفر');
       return true;
     },
+    // كلمة المرور: new = ما مسجّل، none = بعده ما اختار، set = عنده كلمة
+    async loginState(phone) { return q(sb.rpc('login_state', { p_phone: phone })) },
+    async passLogin(phone, pw) {
+      const r = await sb.auth.signInWithPassword({ email: phone + '@users.fourat.app', password: pw });
+      if (r.error) throw new Error(/invalid login credentials/i.test(r.error.message || '') ? 'كلمة المرور غلط' : r.error.message);
+      return true;
+    },
+    async setPassword(pw) {
+      const r = await sb.auth.updateUser({ password: pw });
+      if (r.error) {
+        const m = r.error.message || '';
+        throw new Error(/at least|short/i.test(m) ? 'كلمة المرور لازم 6 حروف أو أرقام على الأقل' : /different/i.test(m) ? 'اختار كلمة غير هاي' : /weak|pwned|easy/i.test(m) ? 'هاي الكلمة سهلة هواية، اختار غيرها' : m);
+      }
+      return true;
+    },
+    async myPwSet() { return q(sb.rpc('my_pw_set')) },
+    async resetPassword(userId) { return q(sb.rpc('admin_reset_password', { p_user: userId })) },
     async session() { const r = await sb.auth.getSession(); return r.data.session ? r.data.session.user : null },
     async signOut() { await sb.auth.signOut() },
     async profile() { const u = await Real.session(); if (!u) return null; return q(sb.from('profiles').select('*').eq('id', u.id).maybeSingle()) },

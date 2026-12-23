@@ -463,7 +463,7 @@
     const tail = '<div class="card" style="padding:4px 18px">' +
       (PM.manager ? rowBtn('info', 'shop', 'معلومات المحل', 'الاسم، الشعار، الغلاف') + rowBtn('stf', 'people', 'الموظفين', 'ضيف موظف، وحدد شنو يگدر يسوي') + rowBtn('lg', 'doc', 'سجل التعديلات', 'منو غيّر سعر أو خلّص أكلة، وشوكت') : '') +
       ((S.shopList || []).length > 1 ? rowBtn('sw', 'grid', 'بدّل المحل', (S.shopList || []).length + ' محلات') : '') +
-      A.supportRow('sup') +
+      A.supportRow('sup') + A.passRow('pwr') +
       rowBtn('cust', 'bag', PM.owner ? 'اطلب كزبون' : 'رجوع للتطبيق', '') +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><span class="grow"><b>اطلع من الحساب</b></span></button></div>';
     // الموظف العادي: بس اللي يخصه
@@ -520,7 +520,7 @@
     bindTail(root);
   });
   function bindTail(root) {
-    A.bindSupportRow(root, 'sup', 'shop');
+    A.bindSupportRow(root, 'sup', 'shop'); A.bindPassRow(root, 'pwr');
     A.push.bind(root, 'pe', 'shop');
     const sw = A.$('#sw', root);
     if (sw) sw.onclick = () => A.sheet('<h2 class="t t2">بدّل المحل</h2><div class="col mt" style="gap:8px">' + S.shopList.map(x => '<button class="card row" data-sh="' + x.id + '" style="border:0;text-align:right;gap:12px;' + (x.id === S.shop.id ? 'box-shadow:inset 0 0 0 2px #1BB5B0' : '') + '">' + A.logoBox(x, 44, 12) + '<span class="grow"><b>' + esc(x.name) + '</b><br><span class="tiny muted">' + (x.owner ? 'محلك' : x.manager ? 'مدير' : 'موظف') + '</span></span></button>').join('') + '</div>', (el, close) => {

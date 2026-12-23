@@ -207,7 +207,7 @@
         '<h2 class="t t3 mt2">الأجور</h2><div class="card mt">' + num('commission_rate', 'عمولة المحل', '%', 100) + num('service_fee', 'رسوم الخدمة', 'د.ع') + num('delivery_base', 'التوصيل داخل المدينة', 'د.ع') + num('delivery_step_fee', 'زيادة برّا المدينة', 'د.ع') + num('delivery_step_m', 'كل', 'متر') + num('delivery_max', 'أعلى أجرة', 'د.ع') + num('city_radius_m', 'نصف قطر المدينة', 'متر') + num('pay_days', 'مهلة التسديد', 'يوم') +
         '<button class="btn ghost mt" id="cc">' + I('pin', 18) + 'حدّد مركز المدينة على الخريطة</button><button class="btn mt" id="sv">احفظ الأجور</button></div>' : '') +
       (A.can('shops') ? '<h2 class="t t3 mt2 row between">العروض <button class="btn sm" id="ap">' + I('plus', 16, '#fff', 2.6) + 'عرض</button></h2><div class="card mt" style="padding:4px 16px">' + (promos.map(p => '<div class="row" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span class="pill ' + (p.featured ? 'tq' : 'navy') + '">' + esc(p.badge) + '</span><span class="grow"><b>' + esc(p.shops && p.shops.name || '') + '</b><br><span class="tiny muted">' + esc(p.line || '') + (p.featured ? ' · عرض الأسبوع' : '') + '</span></span><button class="icon-btn" data-pe="' + p.id + '">' + I('edit', 18, '#0B7F7B') + '</button></div>').join('') || '<p class="small muted">ماكو عروض</p>') + '</div>' : '') +
-      '<div class="card mt2" style="padding:4px 18px"><button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">' + (own ? 'شوف التطبيق كزبون' : 'رجوع للتطبيق') + '</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
+      '<div class="card mt2" style="padding:4px 18px">' + A.passRow('pwr') + '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">' + (own ? 'شوف التطبيق كزبون' : 'رجوع للتطبيق') + '</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><b class="grow">اطلع من الحساب</b></button></div>' +
       '<p class="tiny muted" style="text-align:center;margin-top:16px">فرات <span class="num">' + window.FOURAT.VERSION + '</span></p></div>', 'admin');
     if (own) {
@@ -232,5 +232,6 @@
     A.$('#cust', root).onclick = () => { A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = () => A.logout();
     if (own) A.pushAdminCard(A.$('#pushbox', root)); else A.push.bind(root, 'pe', 'admin');
+    A.bindPassRow(root, 'pwr');
   });
 })();

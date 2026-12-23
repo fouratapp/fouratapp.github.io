@@ -7,6 +7,7 @@
   // ───────── بعد الدخول: لوين يروح ─────────
   A.afterLogin = async function () {
     await A.loadMe();
+    if (NO_OTP && S.user) { let ok = true; try { ok = await A.api.myPwSet() } catch (e) { } if (!ok) return A.go('/set-pass', true) }
     const r = S.role;
     if (r === 'admin' && A.isStaff()) return A.go('/a/home', true);
     if (r === 'shop') {
@@ -83,6 +84,8 @@
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px" role="group" aria-label="انت منو">' + tile('customer', 'زبون', 'bag') + tile('shop', 'محل', 'shop') + tile('driver', 'سائق', 'moto') + '</div>' +
       '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px;padding:0 8px 0 16px"><span style="height:44px;padding:0 12px;border-radius:14px;background:#fff;display:flex;align-items:center;font-weight:600">+964</span>' +
       '<input id="ph" type="tel" inputmode="numeric" autocomplete="tel" placeholder="770 000 0000" aria-label="رقم الموبايل" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>' +
+      (NO_OTP ? '<div id="pww" style="display:none"><label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye" class="icon-btn" aria-label="اظهر كلمة المرور" style="background:none;width:40px;height:40px">' + I('info', 18, '#7D8E9E') + '</button></label>' +
+        '<button type="button" id="forgot" class="link" style="background:none;border:0;padding:8px 4px 0;font-size:14px">نسيت كلمة المرور؟</button></div>' : '') +
       '<button class="btn mt" id="send" style="height:60px;border-radius:20px">' + (NO_OTP ? 'ادخل' : 'أرسل الرمز على الواتساب') + ' ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
       '<p class="tiny muted" style="text-align:center;margin:12px 0 0">من تدخل، يعني موافق على <a href="#/terms">الشروط</a> و<a href="#/privacy">الخصوصية</a></p>' +
       (A.MOCK ? '<p class="tiny" style="text-align:center;color:#C2410C">وضع التجربة: أي رقم، والرمز 1234</p>' : '') + '</div>', false);
@@ -94,8 +97,18 @@
       if (!p) return A.toast('اكتب رقم موبايل عراقي صحيح، مثل 0770 123 4567', true);
       send.disabled = true;
       if (NO_OTP) {
-        try { await A.api.quickLogin(p); A.setRole(role); A.store.set('lastPhone', p); await A.afterLogin() }
-        catch (e) { A.fail(e) } finally { send.disabled = false }
+        try {
+          const pw = A.$('#pw', el), pww = A.$('#pww', el);
+          if (pww.style.display !== 'none') {
+            if (!pw.value) { send.disabled = false; return A.toast('اكتب كلمة المرور', true) }
+            await A.api.passLogin(p, pw.value);
+          } else {
+            const st = await A.api.loginState(p);
+            if (st === 'set') { pww.style.display = ''; pw.focus(); send.disabled = false; return }
+            await A.api.quickLogin(p);   // جديد أو بعده ما اختار كلمة: يدخل ويختار وحدة هسه
+          }
+          A.setRole(role); A.store.set('lastPhone', p); await A.afterLogin();
+        } catch (e) { A.fail(e) } finally { send.disabled = false }
         return;
       }
       try {
@@ -107,7 +120,60 @@
       } catch (e) { A.fail(e) } finally { send.disabled = false }
     };
     send.onclick = go; ph.addEventListener('keydown', e => { if (e.key === 'Enter') go() });
+    if (NO_OTP) {
+      // من يغيّر الرقم، نرجع نسأل من جديد
+      ph.addEventListener('input', () => { A.$('#pww', el).style.display = 'none'; A.$('#pw', el).value = '' });
+      A.$('#pw', el).addEventListener('keydown', e => { if (e.key === 'Enter') go() });
+      A.$('#eye', el).onclick = () => { const x = A.$('#pw', el); x.type = x.type === 'password' ? 'text' : 'password' };
+      A.$('#forgot', el).onclick = () => A.sheet('<h2 class="t t2">نسيت كلمة المرور؟</h2><p style="line-height:1.8">احجي ويّا إدارة فرات وگلّهم رقمك. يصفّرون كلمة المرور، وبعدها تدخل برقمك وتختار كلمة جديدة.</p><button class="btn mt" data-ok>زين</button>', (e2, c) => { e2.querySelector('[data-ok]').onclick = c });
+    }
   }, { public: true });
+
+  // ───────── اختار كلمة مرور (أول دخول، أو بعد ما الإدارة صفّرتها) ─────────
+  A.route('/set-pass', async () => {
+    if (!S.user) return A.go('/login', true);
+    const el = A.view('<div class="hdr-navy" style="padding-bottom:30px;text-align:center"><div style="display:flex;justify-content:center;margin-top:10px">' + LOGO(64, '#1BB5B0', '#fff', '#1BB5B0') + '</div>' +
+      '<h1 class="t t1" style="margin:12px 0 4px">اختار كلمة مرور</h1><p class="muted" style="margin:0">حتى محد يگدر يدخل بحسابك غيرك</p></div>' +
+      '<div class="pad col" style="gap:12px;margin-top:18px">' +
+      '<div class="card flat row" style="gap:10px"><span style="font-size:22px">🔒</span><span class="small">كل مرة تدخل لفرات، تكتب رقمك وهاي الكلمة. <b>احفظها زين</b>.</span></div>' +
+      '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أو أكثر)" style="font-size:18px"></label>' +
+      '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية" style="font-size:18px"></label>' +
+      '<label class="row small" style="gap:8px"><input type="checkbox" id="sh"> اظهر الكلمة</label>' +
+      '<button class="btn mt" id="sv" style="height:60px">احفظ وادخل</button>' +
+      '<button class="btn ghost" id="out">اطلع</button></div>', false);
+    A.$('#sh', el).onchange = e => { A.$('#p1', el).type = A.$('#p2', el).type = e.target.checked ? 'text' : 'password' };
+    A.$('#out', el).onclick = () => A.logout();
+    const sv = A.$('#sv', el);
+    sv.onclick = async () => {
+      const a = A.$('#p1', el).value, b = A.$('#p2', el).value;
+      if (a.length < 6) return A.toast('كلمة المرور لازم 6 حروف أو أرقام على الأقل', true);
+      if (a !== b) return A.toast('الكلمتين مو نفس الشي', true);
+      sv.disabled = true;
+      try { await A.api.setPassword(a); A.toast('انحفظت كلمة المرور ✓'); await A.afterLogin() } catch (e) { A.fail(e) } finally { sv.disabled = false }
+    };
+  });
+
+  // «غيّر كلمة المرور» من الحساب
+  A.passRow = id => NO_OTP ? '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0B7F7B') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : '';
+  A.bindPassRow = (root, id) => {
+    const b = A.$('#' + id, root); if (!b) return;
+    b.onclick = () => A.sheet('<h2 class="t t2">غيّر كلمة المرور</h2><div class="col mt" style="gap:10px"><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="الكلمة الجديدة (6 أو أكثر)"></label><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية"></label><button class="btn" id="sv">احفظ</button></div>', (e2, close) => {
+      A.$('#sv', e2).onclick = async () => {
+        const a = A.$('#p1', e2).value, c = A.$('#p2', e2).value;
+        if (a.length < 6) return A.toast('كلمة المرور لازم 6 حروف أو أرقام على الأقل', true);
+        if (a !== c) return A.toast('الكلمتين مو نفس الشي', true);
+        try { await A.api.setPassword(a); close(); A.toast('تغيّرت كلمة المرور ✓') } catch (e) { A.fail(e) }
+      };
+    });
+  };
+  // اللي داخل من قبل بدون كلمة مرور: نخليه يختار وحدة
+  const _start = A.start;
+  A.start = async function () {
+    await _start();
+    if (NO_OTP && S.user && !/^#\/(set-pass|login|terms|privacy)/.test(location.hash)) {
+      try { if (!(await A.api.myPwSet())) A.go('/set-pass', true) } catch (e) { }
+    }
+  };
 
   // ───────── شاشة الرمز ─────────
   A.route('/code', () => {
