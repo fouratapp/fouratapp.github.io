@@ -144,7 +144,7 @@
     async saveCategory(c) { return c.id ? q(sb.from('categories').update({ name: c.name, sort: c.sort || 0 }).eq('id', c.id).select().single()) : q(sb.from('categories').insert(c).select().single()) },
     async deleteCategory(id) { return q(sb.from('categories').delete().eq('id', id)) },
     async saveProduct(p) {
-      const row = { name: p.name, price: p.price, description: p.description || null, category_id: p.category_id || null, image_url: p.image_url || null, available: p.available !== false };
+      const row = { name: p.name, price: p.price, description: p.description || null, category_id: p.category_id || null, image_url: p.image_url || null, available: p.available !== false, options: p.options || [] };
       return p.id ? q(sb.from('products').update(row).eq('id', p.id).select().single()) : q(sb.from('products').insert(Object.assign({ shop_id: p.shop_id }, row)).select().single());
     },
     async setAvailable(id, v) { return q(sb.from('products').update({ available: v }).eq('id', id)) },
@@ -387,15 +387,36 @@
   // ───────── السلة ─────────
   function cartCount() { return Object.values(S.cart.items || {}).reduce((a, it) => a + it.qty, 0) }
   function cartSave() { store.set('cart', S.cart) }
-  function cartAdd(shop, p, d) {
+  // خيارات الأكلة (نفس حساب السيرفر item_unit): size = يختار واحد وسعره هو السعر، pick = واحد وسعره زيادة، extra = أي عدد
+  function optUnit(p, sel) {
+    sel = sel || []; let base = p.price, add = 0, missing = null; const parts = [];
+    ((p && p.options) || []).forEach((g, gi) => {
+      const picks = [...new Set(sel.filter(x => x[0] === gi).map(x => x[1]))].filter(i => g.items[i]).sort((a, b) => a - b);
+      if (g.t === 'size' || g.t === 'pick') {
+        if (picks.length !== 1) { missing = missing || g.name; return }
+        const it = g.items[picks[0]];
+        if (g.t === 'size') base = it.p; else add += it.p || 0;
+        parts.push(it.n);
+      } else picks.forEach(i => { add += g.items[i].p || 0; parts.push('+' + g.items[i].n) });
+    });
+    return { unit: base + add, label: parts.join(' · ') || null, missing };
+  }
+  const hasOpts = p => !!(p && p.options && p.options.length);
+  function cartKey(pid, sel) { return pid + (sel && sel.length ? '|' + JSON.stringify(sel.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1])) : '') }
+  function cartAdd(shop, p, d, sel) {
     if (S.cart.shopId && S.cart.shopId !== shop.id && cartCount() > 0) return false;
     if (S.cart.shopId !== shop.id) S.cart = { shopId: shop.id, shopName: shop.name, items: {} };
-    const it = S.cart.items[p.id] || { id: p.id, name: p.name, price: p.price, qty: 0, image: p.image_url };
+    const k = cartKey(p.id, sel), u = optUnit(p, sel);
+    const it = S.cart.items[k] || { key: k, id: p.id, name: p.name, qty: 0, image: p.image_url };
+    Object.assign(it, { key: k, price: u.unit, label: u.label, opts: sel || [] });
     it.qty = Math.max(0, Math.min(99, it.qty + d));
-    if (it.qty === 0) delete S.cart.items[p.id]; else S.cart.items[p.id] = it;
+    if (it.qty === 0) delete S.cart.items[k]; else S.cart.items[k] = it;
     if (!Object.keys(S.cart.items).length) S.cart = { shopId: null, shopName: '', items: {} };
     cartSave(); return true;
   }
+  function cartQtyOf(pid) { return Object.values(S.cart.items || {}).filter(i => i.id === pid).reduce((a, i) => a + i.qty, 0) }
+  // سطر الأكلة بالطلبات: «بيتزا» وتحتها «وسط · دجاج · +جبن»
+  const itemName = i => esc(i.name) + (i.options ? ' <span class="small muted" style="font-weight:500">(' + esc(i.options) + ')</span>' : '');
   function cartClear() { S.cart = { shopId: null, shopName: '', items: {} }; cartSave() }
 
   // ───────── البداية ─────────
@@ -422,6 +443,6 @@
   window.App = {
     S, MOCK, api: Real, $, $$, esc, fmt, money, store, toast, fail, errMsg, hm, dayLabel, distM, km, STATUS, TYPES, TYPE_ICON,
     normPhone, showPhone, Ring, makeMap, loadLeaflet, myLocation, sheet, ask, overlay, swipe, swipeHTML, route, go, render, view,
-    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, uploadPhoto, pickPhoto, shrink, loadMe, start
+    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, cartQtyOf, optUnit, hasOpts, itemName, uploadPhoto, pickPhoto, shrink, loadMe, start
   };
 })();

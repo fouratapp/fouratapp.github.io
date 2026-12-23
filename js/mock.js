@@ -64,6 +64,25 @@
     if (d <= st.city_radius_m) return st.delivery_base;
     return Math.min(st.delivery_max, st.delivery_base + Math.ceil((d - st.city_radius_m) / st.delivery_step_m) * st.delivery_step_fee);
   }
+  // نفس item_unit بالسيرفر: يرفض الاختيار الناقص أو الغلط
+  function unitOf(p, sel) {
+    sel = sel || [];
+    sel.forEach(x => { if (!Array.isArray(x) || !(p.options || [])[x[0]] || !p.options[x[0]].items[x[1]]) err('خيارات الأكلة تغيّرت، شيلها من السلة وضيفها من جديد') });
+    const u = App.optUnit(p, sel); if (u.missing) err('اختار ' + u.missing); return u;
+  }
+  function cleanOpts(p) {
+    const out = [];
+    (p.options || []).forEach(g => {
+      if (!['size', 'pick', 'extra'].includes(g.t)) err('نوع خيار غلط');
+      const items = (g.items || []).filter(i => String(i.n || '').trim()).map(i => ({ n: String(i.n).trim().slice(0, 40), p: Math.round(Number(i.p) || 0) }));
+      if (!items.length) return;
+      if (items.some(i => i.p < 0 || (g.t === 'size' && i.p <= 0))) err('اكتب سعر كل خيار');
+      out.push({ t: g.t, name: String(g.name || '').trim().slice(0, 30) || err('اكتب اسم مجموعة الخيارات'), items });
+    });
+    if (out.filter(g => g.t === 'size').length > 1) err('مجموعة أحجام وحدة بس لكل أكلة');
+    p.options = out; const sz = out.find(g => g.t === 'size'); if (sz) p.price = Math.min(...sz.items.map(i => i.p));
+    return p;
+  }
   function withItems(o) { const x = clone(o); x.order_items = db.order_items.filter(i => i.order_id === o.id).map(clone); const s = db.shops.find(s => s.id === o.shop_id); x.shops = s ? clone(s) : null; return x }
   function sync(o) {
     db.offers = db.offers.filter(f => f.order_id !== o.id);
@@ -96,7 +115,7 @@
     async menu(shopId) { await wait(); return { cats: clone(db.categories.filter(c => c.shop_id === shopId).sort((a, b) => a.sort - b.sort)), prods: clone(db.products.filter(p => p.shop_id === shopId).sort((a, b) => a.sort - b.sort)) } },
     async promos() { return db.promos.filter(p => p.active).map(p => Object.assign(clone(p), { shops: clone(db.shops.find(s => s.id === p.shop_id)) })) },
     async quote(shopId, items, lat, lng) {
-      const sub = items.reduce((a, it) => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); return a + (p ? p.price * it.qty : 0) }, 0);
+      const sub = items.reduce((a, it) => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); return a + (p ? unitOf(p, it.opts).unit * it.qty : 0) }, 0);
       const f = fee(lat, lng); return { items_total: sub, delivery_fee: f, service_fee: db.settings.service_fee, total: sub + f + db.settings.service_fee };
     },
     async placeOrder(shopId, items, addr, note) {
@@ -104,12 +123,12 @@
       if (!db.settings.ordering_open) err('الطلبات مسدودة هسه');
       const s = db.shops.find(s => s.id === shopId); if (!s || s.status !== 'active') err('المحل مو موجود');
       if (!s.is_open) err('المحل مسدود هسه'); if (s.owner_id === u.id) err('ما تگدر تطلب من محلك');
-      let sub = 0; items.forEach(it => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); if (!p) err('أكلة مو موجودة'); if (!p.available) err('«' + p.name + '» خلصانة هسه'); sub += p.price * it.qty });
+      let sub = 0; items.forEach(it => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); if (!p) err('أكلة مو موجودة'); if (!p.available) err('«' + p.name + '» خلصانة هسه'); const u = unitOf(p, it.opts); sub += u.unit * it.qty });
       const num = db.orders.filter(o => o.shop_id === shopId).reduce((a, o) => Math.max(a, o.number), 0) + 1;
       const o = { id: uid(), number: num, customer_id: u.id, shop_id: shopId, driver_id: null, status: 'pending', customer_name: u.name, customer_phone: u.phone, addr_lat: addr.lat, addr_lng: addr.lng, addr_label: addr.label, addr_landmark: addr.landmark, note: note || null, items_total: sub, delivery_fee: fee(addr.lat, addr.lng), service_fee: db.settings.service_fee, commission: Math.round(sub * db.settings.commission_rate), prep_minutes: null, created_at: now(), shop_cash_paid: false, commission_settled: false, service_settled: false, rating: null };
       o.total = o.items_total + o.delivery_fee + o.service_fee;
       db.orders.unshift(o);
-      items.forEach(it => { const p = db.products.find(p => p.id === it.product_id); db.order_items.push({ id: uid(), order_id: o.id, product_id: p.id, name: p.name, price: p.price, qty: it.qty, note: it.note || null }) });
+      items.forEach(it => { const p = db.products.find(p => p.id === it.product_id); const u = unitOf(p, it.opts); db.order_items.push({ id: uid(), order_id: o.id, product_id: p.id, name: p.name, price: u.unit, qty: it.qty, note: it.note || null, options: u.label }) });
       save(); emit('orders', o, 'INSERT'); return clone(o);
     },
     async myOrders() { return db.orders.filter(o => o.customer_id === db.session).map(withItems) },
@@ -130,7 +149,7 @@
     async confirmCash(shopId, driverId) { let n = 0; db.orders.forEach(o => { if (o.shop_id === shopId && o.driver_id === driverId && o.status === 'delivered' && !o.shop_cash_paid) { o.shop_cash_paid = true; o.shop_cash_at = now(); n++ } }); save(); return n },
     async saveCategory(c) { if (c.id) { Object.assign(db.categories.find(x => x.id === c.id), c) } else { c = Object.assign({ id: uid(), sort: 0 }, c); db.categories.push(c) } save(); return clone(c) },
     async deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); db.products.forEach(p => { if (p.category_id === id) p.category_id = null }); save() },
-    async saveProduct(p) { if (p.id) { Object.assign(db.products.find(x => x.id === p.id), p) } else { p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now() }, p); db.products.push(p) } save(); return clone(p) },
+    async saveProduct(p) { p = cleanOpts(Object.assign({}, p)); delete p._k; if (p.id) { Object.assign(db.products.find(x => x.id === p.id), p) } else { p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now() }, p); db.products.push(p) } save(); return clone(p) },
     async setAvailable(id, v) { db.products.find(p => p.id === id).available = v; save() },
     async deleteProduct(id) { db.products = db.products.filter(p => p.id !== id); save() },
     async myDriver() { const d = db.drivers.find(d => d.id === db.session); return d ? clone(d) : null },

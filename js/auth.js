@@ -28,6 +28,8 @@
   A.logout = async function () {
     if (!(await A.ask('تطلع من الحساب؟', '', 'إي، اطلع', true))) return;
     try { await A.api.signOut() } catch (e) { }
+    try { A.stopShopWatch && A.stopShopWatch(); A.stopDriverWatch && A.stopDriverWatch(); A.Ring && A.Ring.stop && A.Ring.stop() } catch (e) { }
+    A.$$('.ring').forEach(x => x.remove());
     S.user = S.profile = S.shop = S.driver = null; S.address = null; A.store.del('address'); A.cartClear();
     A.go('/login', true);
   };

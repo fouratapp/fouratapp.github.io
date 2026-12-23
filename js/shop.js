@@ -49,7 +49,7 @@
       '<div><p class="t" style="font-size:72px;line-height:1">طلب <span class="num">' + o.number + '</span></p><p style="margin:4px 0 0;font-weight:600">' + esc(o.customer_name || 'زبون') + ' · ' + A.hm(o.created_at) + '</p></div>' +
       '<div><div class="row between small" style="font-weight:600"><span id="lt">ردّ خلال <span class="num">45</span> ثانية</span></div><div style="height:8px;border-radius:4px;background:rgba(15,42,68,.15);margin-top:6px;overflow:hidden"><div id="lb" style="height:100%;width:100%;background:#0F2A44;transition:width 1s linear"></div></div></div>' +
       '<div style="filter:drop-shadow(0 10px 20px rgba(15,42,68,.2))"><div style="background:#fff;border-radius:20px 20px 0 0;padding:18px 18px 10px">' +
-      (o.order_items || []).map(i => '<div class="row" style="gap:12px;padding:6px 0"><span class="num" style="flex:none;width:40px;height:40px;border-radius:12px;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">' + i.qty + '</span><span class="t grow" style="font-size:22px">' + esc(i.name) + '</span></div>').join('') +
+      (o.order_items || []).map(i => '<div class="row" style="gap:12px;padding:6px 0"><span class="num" style="flex:none;width:40px;height:40px;border-radius:12px;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">' + i.qty + '</span><span class="t grow" style="font-size:22px">' + esc(i.name) + (i.options ? '<span style="display:block;font-size:15px;font-weight:600;color:#0B7F7B;margin-top:2px">' + esc(i.options) + '</span>' : '') + '</span></div>').join('') +
       (o.note ? '<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#FDF6E3;font-weight:600">' + I('chat', 16, '#C2410C') + ' ' + esc(o.note) + '</div>' : '') +
       '<div class="row between" style="margin-top:12px;padding-top:12px;border-top:2px dashed #ECE6DA"><span class="muted">حساب الأكل</span><b class="t t3">' + money(o.items_total) + '</b></div></div>' + zig + '</div>' +
       '<div><p class="lbl">يجهز خلال</p><div class="row" style="gap:8px" id="pr">' + [10, 15, 20, 30].map(m => '<button class="chip" data-m="' + m + '" style="flex:1;justify-content:center">' + m + ' د</button>').join('') + '</div></div>' +
@@ -105,7 +105,7 @@
       const sales = today.reduce((a, o) => a + o.items_total, 0);
       const g = st => list.filter(o => st.includes(o.status));
       const card = (o, kind) => {
-        const items = (o.order_items || []).map(i => '<div class="row" style="gap:10px;padding:3px 0"><span class="num" style="flex:none;width:28px;height:28px;border-radius:9px;background:' + (kind === 'prep' ? '#1BB5B0;color:#0F2A44' : '#0F2A44;color:#fff') + ';display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span><b>' + esc(i.name) + '</b></div>').join('');
+        const items = (o.order_items || []).map(i => '<div class="row" style="gap:10px;padding:3px 0"><span class="num" style="flex:none;width:28px;height:28px;border-radius:9px;background:' + (kind === 'prep' ? '#1BB5B0;color:#0F2A44' : '#0F2A44;color:#fff') + ';display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span><b>' + A.itemName(i) + '</b></div>').join('');
         const leftMin = o.accepted_at ? Math.max(0, Math.round((new Date(o.accepted_at).getTime() + (o.prep_minutes || 15) * 6e4 - Date.now()) / 6e4)) : 0;
         if (kind === 'new') return '<div class="card" style="box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)"><div class="row between"><b class="t t3">طلب <span class="num">' + o.number + '</span></b><span class="small muted">' + A.hm(o.created_at) + '</span></div><div class="mt">' + items + '</div>' + (o.note ? '<p class="small" style="background:#FDF6E3;padding:8px 10px;border-radius:10px;margin:8px 0 0">' + esc(o.note) + '</p>' : '') +
           '<div class="row mt" style="gap:8px"><button class="btn" data-acc="' + o.id + '">اقبل الطلب</button><button class="btn ghost" data-rej="' + o.id + '" style="width:auto">ما أگدر</button></div></div>';
@@ -141,21 +141,29 @@
     let cat = 'all', qt = '';
     const draw = () => {
       const rows = prods.filter(p => (cat === 'all' || p.category_id === cat) && (!qt || p.name.includes(qt)));
+      const optLine = p => (p.options || []).length ? '<br><span class="tiny muted">' + p.options.map(g => esc(g.name) + ' <span class="num">' + g.items.length + '</span>').join(' · ') + '</span>' : '';
+      const row = p => '<div class="row" style="padding:10px;border-radius:20px;background:' + (p.available ? 'var(--sand2)' : '#F4F1EA') + ';' + (p.available ? '' : 'opacity:.7') + '">' +
+          '<span class="photo" style="width:60px;height:60px;border-radius:16px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 24, '#0B7F7B')) + '</span>' +
+          '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:700">' + ((p.options || []).some(g => g.t === 'size') ? 'من ' : '') + money(p.price) + '</span>' + optLine(p) + (p.available ? '' : '<br><span class="tiny" style="color:#C2410C">خلصانة — ما تطلع للزبون</span>') + '</span>' +
+          '<span class="col" style="gap:6px;align-items:center"><button class="sw sm' + (p.available ? ' on' : '') + '" data-av="' + p.id + '" aria-label="متوفر" aria-pressed="' + p.available + '"><i></i></button><span class="tiny">' + (p.available ? 'متوفر' : 'خلصان') + '</span></span>' +
+          '<button class="icon-btn" data-ed="' + p.id + '" aria-label="عدّل" style="background:#fff">' + I('edit', 18, '#0B7F7B') + '</button></div>';
+      const grouped = cat === 'all' && !qt && cats.length
+        ? cats.map(c => [c.name, rows.filter(p => p.category_id === c.id)]).concat([['بدون قسم', rows.filter(p => !cats.some(c => c.id === p.category_id))]]).filter(g => g[1].length)
+          .map(([n, ps]) => '<h2 class="t t3" style="margin:8px 0 0">' + esc(n) + ' <span class="small muted num">' + ps.length + '</span></h2>' + ps.map(row).join('')).join('')
+        : rows.map(row).join('');
       const root = A.$('#app .page');
       root.innerHTML = '<div class="hdr-navy" style="padding-bottom:22px"><div class="row between"><h1 class="t t1">المنيو</h1><button class="btn tq sm" id="add">' + I('plus', 18, '#0F2A44', 2.6) + 'أضف أكلة</button></div>' +
         '<label class="field mt" style="background:rgba(255,255,255,.1);color:#fff">' + I('search', 20, '#B9CCDB') + '<input id="q" placeholder="ابحث بالمنيو" value="' + esc(qt) + '" style="color:#fff"></label></div>' +
         '<div class="scroll-x" style="padding-top:14px">' + '<button class="chip' + (cat === 'all' ? ' on' : '') + '" data-c="all">الكل <span class="num">' + prods.length + '</span></button>' +
         cats.map(c => '<button class="chip' + (cat === c.id ? ' on' : '') + '" data-c="' + c.id + '">' + esc(c.name) + ' <span class="num">' + prods.filter(p => p.category_id === c.id).length + '</span></button>').join('') +
         '<button class="chip" id="cats">' + I('edit', 16) + 'الأقسام</button></div>' +
-        '<div class="pad col" style="gap:10px;margin-top:12px">' + (rows.length ? rows.map(p => '<div class="row" style="padding:10px;border-radius:20px;background:' + (p.available ? 'var(--sand2)' : '#F4F1EA') + ';' + (p.available ? '' : 'opacity:.7') + '">' +
-          '<span class="photo" style="width:60px;height:60px;border-radius:16px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 24, '#0B7F7B')) + '</span>' +
-          '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:700">' + money(p.price) + '</span>' + (p.available ? '' : '<br><span class="tiny" style="color:#C2410C">خلصانة — ما تطلع للزبون</span>') + '</span>' +
-          '<span class="col" style="gap:6px;align-items:center"><button class="sw sm' + (p.available ? ' on' : '') + '" data-av="' + p.id + '" aria-label="متوفر" aria-pressed="' + p.available + '"><i></i></button><span class="tiny">' + (p.available ? 'متوفر' : 'خلصان') + '</span></span>' +
-          '<button class="icon-btn" data-ed="' + p.id + '" aria-label="عدّل" style="background:#fff">' + I('edit', 18, '#0B7F7B') + '</button></div>').join('')
+        (!cats.length ? '<div class="pad"><button class="card row mt" id="cats2" style="width:100%;border:0;text-align:right;background:var(--mint);box-shadow:none"><span class="ico" style="background:#fff">' + I('grid', 20, '#0B7F7B') + '</span><span class="grow"><b>رتّب المنيو بأقسام</b><br><span class="small muted">مثل: مشويات، سندويچات، مشروبات</span></span>' + I('plus', 20, '#0B7F7B', 2.6) + '</button></div>' : '') +
+        '<div class="pad col" style="gap:10px;margin-top:12px">' + (rows.length ? grouped
           : '<div class="empty">' + LOGO(70, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو أكلات بعد</p><p class="small">دوس «أضف أكلة» وابدي</p></div>') + '</div>';
       A.$('#q', root).oninput = e => { qt = e.target.value.trim(); const pos = e.target.selectionStart; draw(); const q = A.$('#q'); q.focus(); q.setSelectionRange(pos, pos) };
       A.$$('[data-c]', root).forEach(b => b.onclick = () => { cat = b.dataset.c; draw() });
       A.$('#cats', root).onclick = catSheet;
+      const c2 = A.$('#cats2', root); if (c2) c2.onclick = catSheet;
       A.$('#add', root).onclick = () => editProduct(null);
       A.$$('[data-ed]', root).forEach(b => b.onclick = () => editProduct(prods.find(p => p.id === b.dataset.ed)));
       A.$$('[data-av]', root).forEach(b => b.onclick = async () => { const p = prods.find(x => x.id === b.dataset.av); try { await A.api.setAvailable(p.id, !p.available); p.available = !p.available; draw() } catch (e) { A.fail(e) } });
@@ -174,21 +182,94 @@
           };
         });
     }
+    // أنواع الخيارات: الأحجام (سعر كامل)، النكهات والأنواع (يختار واحد، سعر زيادة)، الإضافات (أكثر من وحدة)
+    const KINDS = {
+      size: { t: 'size', name: 'الحجم', btn: 'أحجام', hint: 'الزبون يختار حجم واحد، وسعر الحجم هو سعر الأكلة', ph: ['صغير', 'وسط', 'كبير'], pp: 'السعر' },
+      flavor: { t: 'pick', name: 'النكهة', btn: 'نكهات', hint: 'الزبون يختار نكهة وحدة. إذا تزيد بالسعر اكتب الزيادة، وإذا لا اتركها فارغة', ph: ['سبايسي', 'عادي'], pp: '+ زيادة' },
+      type: { t: 'pick', name: 'النوع', btn: 'أنواع', hint: 'الزبون يختار نوع واحد. إذا يزيد بالسعر اكتب الزيادة، وإذا لا اتركها فارغة', ph: ['دجاج', 'لحم'], pp: '+ زيادة' },
+      extra: { t: 'extra', name: 'الإضافات', btn: 'إضافات', hint: 'الزبون يگدر يختار أكثر من وحدة، وكل وحدة تزيد على السعر', ph: ['جبن', 'صوص'], pp: '+ زيادة' }
+    };
+    const kindOf = g => g._k || (g.t === 'size' ? 'size' : g.t === 'extra' ? 'extra' : /نوع/.test(g.name || '') ? 'type' : 'flavor');
     function editProduct(p) {
       const d = Object.assign({ name: '', price: '', description: '', category_id: cat !== 'all' ? cat : (cats[0] && cats[0].id) || null, image_url: null, available: true }, p || {});
+      d.options = JSON.parse(JSON.stringify((p && p.options) || []));
       A.sheet('<h2 class="t t2">' + (p ? 'عدّل الأكلة' : 'أكلة جديدة') + '</h2>' +
         '<button type="button" id="im" class="photo mt" style="width:100%;height:150px;border-radius:20px;border:2px dashed #0B7F7B;flex-direction:column;font-weight:600;' + (d.image_url ? 'background-image:url(\'' + esc(d.image_url) + '\');border-style:solid' : '') + '">' + (d.image_url ? '' : I('cam', 30, '#0B7F7B') + 'صورة الأكلة') + '</button>' +
         '<div class="col mt"><label class="field"><input id="n" placeholder="اسم الأكلة" value="' + esc(d.name) + '"></label>' +
-        '<label class="field"><input id="pr" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="' + esc(d.price) + '"><span class="muted">د.ع</span></label>' +
+        '<label class="field" id="prw"><input id="pr" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="' + esc(d.price) + '"><span class="muted">د.ع</span></label>' +
+        '<p class="small" id="prn" style="display:none;margin:-4px 4px 0;color:#0B7F7B">السعر ينحسب من الأحجام</p>' +
         '<label class="field"><input id="ds" placeholder="وصف قصير (مو ضروري)" value="' + esc(d.description || '') + '"></label>' +
-        '<label class="field"><select id="ct"><option value="">بدون قسم</option>' + cats.map(c => '<option value="' + c.id + '"' + (c.id === d.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
+        '<div class="row" style="gap:8px"><label class="field grow"><select id="ct"><option value="">بدون قسم</option>' + cats.map(c => '<option value="' + c.id + '"' + (c.id === d.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
+        '<button type="button" class="btn line sm" id="nct" style="height:56px;width:auto;padding:0 14px;flex:none">' + I('plus', 18, '#0B7F7B', 2.6) + 'قسم</button></div>' +
+        '<div style="height:1px;background:var(--line);margin:6px 0"></div>' +
+        '<div><b style="font-size:16px">خيارات الأكلة</b> <span class="small muted">مو ضروري</span><p class="small muted" style="margin:2px 0 0">أحجام، نكهات، أنواع، إضافات — الزبون يختار منها</p></div>' +
+        '<div id="og" class="col" style="gap:12px"></div>' +
+        '<div class="row wrap" style="gap:8px" id="addg"></div>' +
+        '<div style="height:1px;background:var(--line);margin:6px 0"></div>' +
         '<button class="btn" id="sv">احفظ</button>' + (p ? '<button class="btn red" id="dl">امسح الأكلة</button>' : '') + '</div>', (el, close) => {
+          const og = A.$('#og', el);
+          const drawOpts = () => {
+            const hasSize = d.options.some(g => g.t === 'size');
+            A.$('#prw', el).style.display = hasSize ? 'none' : '';
+            A.$('#prn', el).style.display = hasSize ? '' : 'none';
+            og.innerHTML = d.options.map((g, gi) => {
+              const k = KINDS[kindOf(g)];
+              return '<div style="border-radius:20px;padding:12px;background:var(--sand2);box-shadow:inset 0 0 0 2px ' + (g.t === 'size' ? '#1BB5B0' : g.t === 'extra' ? '#ECE6DA' : '#B9CCDB') + '">' +
+                '<div class="row" style="gap:8px"><span class="pill ' + (g.t === 'size' ? 'tq' : g.t === 'extra' ? 'sand' : 'navy') + '" style="height:30px;font-size:12px;flex:none">' + k.btn + '</span>' +
+                '<label class="field grow" style="height:44px;background:#fff"><input data-gn="' + gi + '" value="' + esc(g.name) + '" placeholder="اسم المجموعة"></label>' +
+                '<button type="button" class="icon-btn" data-gd="' + gi + '" aria-label="امسح المجموعة" style="background:#FDEEE6">' + I('trash', 18, '#C2410C') + '</button></div>' +
+                '<p class="tiny muted" style="margin:6px 2px">' + k.hint + '</p>' +
+                '<div class="col" style="gap:8px">' + g.items.map((it, ii) => '<div class="row" style="gap:6px">' +
+                  '<label class="field grow" style="height:46px;background:#fff"><input data-in="' + gi + ':' + ii + '" value="' + esc(it.n) + '" placeholder="مثلاً: ' + esc(k.ph[ii % k.ph.length]) + '"></label>' +
+                  '<label class="field" style="height:46px;width:118px;flex:none;background:#fff;padding:0 10px"><input data-ip="' + gi + ':' + ii + '" type="number" inputmode="numeric" value="' + esc(it.p || '') + '" placeholder="' + k.pp + '" style="text-align:center"></label>' +
+                  '<button type="button" class="icon-btn" data-id="' + gi + ':' + ii + '" aria-label="امسح الخيار" style="width:40px;height:40px;background:#fff">' + I('x', 16, '#7D8E9E', 2.4) + '</button></div>').join('') + '</div>' +
+                '<button type="button" class="link" data-ia="' + gi + '" style="padding:10px 2px 2px;font-weight:600;border:0;background:none">+ خيار</button></div>';
+            }).join('');
+            A.$('#addg', el).innerHTML = Object.entries(KINDS).filter(([kk]) => !(kk === 'size' && hasSize)).map(([kk, k]) => '<button type="button" class="chip" data-ag="' + kk + '">' + I('plus', 16, '#0B7F7B', 2.6) + k.btn + '</button>').join('');
+            A.$$('[data-gn]', og).forEach(x => x.oninput = () => { d.options[+x.dataset.gn].name = x.value });
+            A.$$('[data-in]', og).forEach(x => x.oninput = () => { const [a, b] = x.dataset.in.split(':').map(Number); d.options[a].items[b].n = x.value });
+            A.$$('[data-ip]', og).forEach(x => x.oninput = () => { const [a, b] = x.dataset.ip.split(':').map(Number); d.options[a].items[b].p = x.value });
+            A.$$('[data-gd]', og).forEach(x => x.onclick = () => { d.options.splice(+x.dataset.gd, 1); drawOpts() });
+            A.$$('[data-id]', og).forEach(x => x.onclick = () => { const [a, b] = x.dataset.id.split(':').map(Number); d.options[a].items.splice(b, 1); if (!d.options[a].items.length) d.options[a].items.push({ n: '', p: '' }); drawOpts() });
+            A.$$('[data-ia]', og).forEach(x => x.onclick = () => { const g = d.options[+x.dataset.ia]; if (g.items.length >= 30) return; g.items.push({ n: '', p: '' }); drawOpts(); const ins = A.$$('[data-in^="' + x.dataset.ia + ':"]', og); ins[ins.length - 1].focus() });
+            A.$$('[data-ag]', el).forEach(x => x.onclick = () => {
+              if (d.options.length >= 8) return A.toast('أكثر شي 8 مجموعات', true);
+              const k = KINDS[x.dataset.ag];
+              const g = { t: k.t, name: k.name, _k: x.dataset.ag, items: k.ph.map(() => ({ n: '', p: '' })) };
+              if (k.t === 'size') d.options.unshift(g); else d.options.push(g);
+              drawOpts();
+            });
+          };
+          drawOpts();
+          A.$('#nct', el).onclick = () => A.sheet('<h2 class="t t2">قسم جديد</h2><p class="muted small">مثل: مشويات، سندويچات، مشروبات</p><label class="field mt"><input id="cn" placeholder="اسم القسم"></label><button class="btn mt" id="ok">أضف القسم</button>', (e2, c2) => {
+            A.$('#cn', e2).focus();
+            A.$('#ok', e2).onclick = async () => {
+              const n = A.$('#cn', e2).value.trim(); if (n.length < 2) return A.toast('اكتب اسم القسم', true);
+              try {
+                const c = await A.api.saveCategory({ shop_id: S.shop.id, name: n, sort: cats.length + 1 });
+                cats.push(c); d.category_id = c.id;
+                const sel = A.$('#ct', el); sel.insertAdjacentHTML('beforeend', '<option value="' + c.id + '">' + esc(c.name) + '</option>'); sel.value = c.id;
+                c2(); A.toast('انضاف القسم');
+              } catch (e) { A.fail(e) }
+            };
+          });
           A.$('#im', el).onclick = async () => { try { const u = await A.uploadPhoto('pics', { max: 900 }); if (u) { d.image_url = u; const b = A.$('#im', el); b.style.backgroundImage = 'url("' + u + '")'; b.innerHTML = ''; b.style.borderStyle = 'solid' } } catch (e) { A.fail(e) } };
           A.$('#sv', el).onclick = async () => {
-            const name = A.$('#n', el).value.trim(), price = Math.round(Number(A.$('#pr', el).value));
+            const name = A.$('#n', el).value.trim();
             if (name.length < 2) return A.toast('اكتب اسم الأكلة', true);
+            const opts = [];
+            for (const g of d.options) {
+              const items = g.items.filter(i => String(i.n || '').trim()).map(i => ({ n: String(i.n).trim(), p: Math.max(0, Math.round(Number(i.p) || 0)) }));
+              if (!items.length) continue;
+              if (!String(g.name || '').trim()) return A.toast('اكتب اسم المجموعة', true);
+              if (g.t === 'size' && items.some(i => !(i.p > 0))) return A.toast('اكتب سعر كل حجم', true);
+              opts.push({ t: g.t, name: String(g.name).trim(), items });
+            }
+            const sizes = (opts.find(g => g.t === 'size') || { items: [] }).items;
+            const price = sizes.length ? Math.min(...sizes.map(i => i.p)) : Math.round(Number(A.$('#pr', el).value));
             if (!(price > 0)) return A.toast('اكتب السعر', true);
-            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null })); close(); A.toast('انحفظت'); reload() } catch (e) { A.fail(e) }
+            const sv = A.$('#sv', el); sv.disabled = true;
+            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null, options: opts })); close(); A.toast('انحفظت'); reload() } catch (e) { A.fail(e); sv.disabled = false }
           };
           const dl = A.$('#dl', el); if (dl) dl.onclick = async () => { if (!(await A.ask('تمسح «' + d.name + '»؟', '', 'امسحها', true))) return; try { await A.api.deleteProduct(d.id); close(); reload() } catch (e) { A.fail(e) } };
         });
