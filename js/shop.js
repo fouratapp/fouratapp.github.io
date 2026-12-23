@@ -5,14 +5,33 @@
   const seen = new Set(JSON.parse(sessionStorage.getItem('fourat.seen') || '[]'));
   const remember = id => { seen.add(id); sessionStorage.setItem('fourat.seen', JSON.stringify(Array.from(seen).slice(-200))) };
 
-  async function ensureShop() {
-    if (S.role !== 'shop') A.setRole('shop');
-    if (!S.shop) S.shop = await A.api.myShop();
-    if (!S.shop) { A.go('/join-shop', true); return null }
-    if (S.shop.status !== 'active') { A.go('/pending', true); return null }
-    startWatch();
+  // المحل: صاحبه أو موظف بيه (S.shopPerm = صلاحياتي)
+  async function loadShop() {
+    const list = await A.api.myShops();
+    const want = A.store.get('shopId', '');
+    const pick = list.find(x => x.id === want) || list.find(x => x.owner) || list[0];
+    if (!pick) { S.shop = null; S.shopPerm = null; return null }
+    S.shopPerm = pick; S.shopList = list;
+    S.shop = await A.api.shopById(pick.id); A.store.set('shopId', pick.id);
     return S.shop;
   }
+  A.loadShop = loadShop;
+  const FIRST = () => { const p = S.shopPerm || {}; return p.orders ? '/s/orders' : p.menu ? '/s/menu' : p.money ? '/s/money' : '/s/settings' };
+  A.shopFirst = FIRST;
+  async function ensureShop(need) {
+    if (S.role !== 'shop') A.setRole('shop');
+    if (!S.shop || !S.shopPerm) await loadShop();
+    if (!S.shop) { A.go('/join-shop', true); return null }
+    if (S.shop.status !== 'active') { A.go('/pending', true); return null }
+    if (need && !S.shopPerm[need]) { A.go(FIRST(), true); return null }
+    if (S.shopPerm.orders) startWatch();
+    A.push.refresh('shop');
+    return S.shop;
+  }
+  A.ensureShop = ensureShop;
+  // الطلب المحجوز يصير «جديد» من يقرب وقته
+  const due = o => !o.scheduled_for || Date.now() >= new Date(o.scheduled_for).getTime() - ((o.prep_minutes || (S.shop && S.shop.prep_minutes) || 15) + 15) * 6e4;
+  A.orderDue = due;
 
   // ───────── يرن من يجي طلب ─────────
   function startWatch() {
@@ -20,14 +39,14 @@
     const sid = S.shop.id;
     watchOff = A.api.watch('orders', 'shop_id=eq.' + sid, p => {
       const o = p.new || {};
-      if (o.status === 'pending' && !seen.has(o.id)) showRing(o.id);
+      if (o.status === 'pending' && !seen.has(o.id) && due(o)) showRing(o.id);
       if (A.shopRefresh) A.shopRefresh();
     });
     const poll = async () => {
       if (S.role !== 'shop' || !S.shop) return;
       try {
         const list = await A.api.shopOrders(sid, 1);
-        const p = list.find(o => o.status === 'pending' && !seen.has(o.id));
+        const p = list.find(o => o.status === 'pending' && !seen.has(o.id) && due(o));
         if (p && !ringing) showRing(p.id, p);
       } catch (e) { }
     };
@@ -89,6 +108,7 @@
   function bindOpen(root) {
     const b = A.$('#op', root); if (!b) return;
     b.onclick = async () => {
+      if (!(S.shopPerm && S.shopPerm.manager)) return A.toast('يفتح ويسد المحل صاحبه أو المدير بس', true);
       const v = !S.shop.is_open;
       if (!v && !(await A.ask('تسدّ المحل؟', 'ما توصلك طلبات لحد ما تفتحه', 'إي، سدّه'))) return;
       try { S.shop = await A.api.updateShop(S.shop.id, { is_open: v }); A.toast(v ? 'المحل مفتوح، توصلك الطلبات' : 'سدّيت المحل'); A.render() } catch (e) { A.fail(e) }
@@ -151,7 +171,7 @@
   }
 
   A.route('/s/orders', async () => {
-    if (!(await ensureShop())) return;
+    if (!(await ensureShop('orders'))) return;
     A.view('<div class="spin"></div>', 'shop');
     let lastSig = {};
     const draw = async () => {
@@ -197,14 +217,17 @@
         return '<div class="row between" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span>طلب <span class="num">' + o.number + '</span> · ' + A.hm(o.created_at) + '</span><span class="pill ' + (o.status === 'delivered' ? 'mint' : o.status === 'picked' ? 'tq' : 'orange') + '">' + A.STATUS[o.status] + '</span></div>';
       };
       const sec = (title, arr, kind, color) => arr.length ? '<h2 class="t t3 mt2 row" style="gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:' + color + '"></span>' + title + ' <span class="num muted" style="font-size:15px">(' + arr.length + ')</span></h2><div class="col" style="gap:12px;margin-top:10px">' + arr.map(o => card(o, kind)).join('') + '</div>' : '';
-      const nw = g(['pending']), pr = g(['accepted']), rd = g(['ready']), done = list.filter(o => A.dayLabel(o.created_at) === 'اليوم' && ['picked', 'delivered', 'rejected', 'cancelled'].includes(o.status));
+      const later = list.filter(o => o.status === 'pending' && !due(o)).sort((a, b) => String(a.scheduled_for).localeCompare(String(b.scheduled_for)));
+      const nw = g(['pending']).filter(due), pr = g(['accepted']), rd = g(['ready']), done = list.filter(o => A.dayLabel(o.created_at) === 'اليوم' && ['picked', 'delivered', 'rejected', 'cancelled'].includes(o.status));
       const root = A.$('#app .page');
       root.innerHTML = header('الطلبات', '<div class="row mt" style="position:relative;gap:10px"><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">طلبات اليوم</span><b class="num">' + today.length + '</b></div><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">مبيعات اليوم</span><b class="num">' + fmt(sales) + '</b></div></div>') +
         '<div class="pad">' + (!S.shop.is_open ? '<div class="card mt" style="background:#FDEEE6;color:#C2410C;box-shadow:none"><b>المحل مسدود</b> — ما توصلك طلبات. افتحه من الزر فوك.</div>' : '') +
+        A.push.card('pe', 'حتى ترن الطلبات حتى لو التطبيق مسدود') +
         sec('طلبات جديدة', nw, 'new', '#1BB5B0') + sec('تتجهّز هسه', pr, 'prep', '#0F2A44') + sec('جاهزة تنتظر السائق', rd, 'ready', '#0B7F7B') +
-        (!nw.length && !pr.length && !rd.length ? '<div class="empty">' + LOGO(80, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو طلبات هسه</p><p class="small">من يجي طلب، الموبايل يرن</p></div>' : '') +
+        (later.length ? '<h2 class="t t3 mt2 row" style="gap:8px"><span style="font-size:18px">📅</span>محجوزة لوقت <span class="small muted num">' + later.length + '</span></h2><div class="col mt" style="gap:10px">' + later.map(o => '<div class="card" style="background:#FBF3D9;box-shadow:none"><div class="row between"><b class="t t3">طلب <span class="num">' + o.number + '</span></b><span class="pill" style="background:#C9A227;color:#0F2A44">' + A.whenText(new Date(o.scheduled_for)) + '</span></div>' + '<div class="col mt" style="gap:4px;background:#fff;border-radius:16px;padding:10px 12px">' + (o.order_items || []).filter(i => !i.removed).map(i => '<div class="row" style="gap:8px"><span class="num" style="min-width:24px;height:24px;border-radius:8px;background:#0F2A44;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px">' + i.qty + '</span><span class="grow">' + esc(i.name) + (i.options ? ' <span class="tiny muted">' + esc(i.options) + '</span>' : '') + '</span></div>').join('') + (o.note ? '<p class="small" style="margin:6px 0 0;color:#8A6A10">📝 ' + esc(o.note) + '</p>' : '') + '</div>' + '<p class="small" style="margin:8px 0 0">تگدر تقبله من الساعة <b>' + A.whenText(new Date(new Date(o.scheduled_for).getTime() - ((o.prep_minutes || S.shop.prep_minutes || 15) + 15) * 6e4)).replace(/^اليوم /, '') + '</b> — يرن وقتها</p><button class="btn ghost sm mt" data-rej="' + o.id + '" style="background:#fff">ما أگدر أسويه</button></div>').join('') + '</div>' : '') +
+        (!nw.length && !pr.length && !rd.length && !later.length ? '<div class="empty">' + LOGO(80, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو طلبات هسه</p><p class="small">من يجي طلب، الموبايل يرن</p></div>' : '') +
         (done.length ? '<h2 class="t t3 mt2">طلبات اليوم</h2><div class="card mt" style="padding:4px 16px">' + done.map(o => card(o, 'done')).join('') + '</div>' : '') + '</div>';
-      bindOpen(root);
+      bindOpen(root); A.push.bind(root, 'pe', 'shop');
       A.$$('[data-acc]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.respond(b.dataset.acc, true, S.shop.prep_minutes); remember(b.dataset.acc); draw() } catch (e) { A.fail(e); b.disabled = false } });
       A.$$('[data-rej]', root).forEach(b => b.onclick = () => rejectSheet(list.find(o => o.id === b.dataset.rej), () => { remember(b.dataset.rej); draw() }));
       A.$$('[data-ck]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.itemCheck(b.dataset.ck, b.dataset.on === '1'); draw() } catch (e) { A.fail(e); draw() } });
@@ -231,9 +254,13 @@
 
   // ───────── المنيو ─────────
   A.route('/s/menu', async () => {
-    if (!(await ensureShop())) return;
+    if (!(await ensureShop('menu'))) return;
     A.view('<div class="spin"></div>', 'shop');
     let { cats, prods } = await A.api.menu(S.shop.id);
+    const PM = S.shopPerm || {};
+    // الموظف بأقسام معيّنة: يشوف بس أقسامه
+    const scope = () => { if (!PM.manager && (PM.cats || []).length) { cats = cats.filter(c => PM.cats.includes(c.name)); prods = prods.filter(p => cats.some(c => c.id === p.category_id)) } };
+    scope();
     let cat = 'all', qt = '';
     const draw = () => {
       const rows = prods.filter(p => (cat === 'all' || p.category_id === cat) && (!qt || p.name.includes(qt)));
@@ -260,11 +287,13 @@
       A.$$('[data-c]', root).forEach(b => b.onclick = () => { cat = b.dataset.c; draw() });
       A.$('#cats', root).onclick = catSheet;
       const c2 = A.$('#cats2', root); if (c2) c2.onclick = catSheet;
+      if (!PM.manager) { [A.$('#cats', root), A.$('#cats2', root)].forEach(x => x && x.remove()) }
+      if (!PM.price) A.$('#add', root).remove(); else
       A.$('#add', root).onclick = () => editProduct(null);
       A.$$('[data-ed]', root).forEach(b => b.onclick = () => editProduct(prods.find(p => p.id === b.dataset.ed)));
       A.$$('[data-av]', root).forEach(b => b.onclick = async () => { const p = prods.find(x => x.id === b.dataset.av); try { await A.api.setAvailable(p.id, !p.available); p.available = !p.available; draw() } catch (e) { A.fail(e) } });
     };
-    const reload = async () => { const m = await A.api.menu(S.shop.id); cats = m.cats; prods = m.prods; draw() };
+    const reload = async () => { const m = await A.api.menu(S.shop.id); cats = m.cats; prods = m.prods; scope(); draw() };
     function catSheet() {
       A.sheet('<h2 class="t t2">الأقسام</h2><p class="muted small">مثل: مشويات، سندويچات، مشروبات</p><div class="col mt" id="cl">' + cats.map(c => '<div class="row"><label class="field grow" style="height:50px"><input data-cn="' + c.id + '" value="' + esc(c.name) + '"></label><button class="icon-btn" data-cd="' + c.id + '" aria-label="امسح" style="background:#FDEEE6">' + I('trash', 18, '#C2410C') + '</button></div>').join('') +
         '<div class="row"><label class="field grow" style="height:50px">' + I('plus', 18, '#0B7F7B') + '<input id="nc" placeholder="قسم جديد"></label></div><button class="btn" id="sv">احفظ</button></div>', (el, close) => {
@@ -306,6 +335,12 @@
         '<div class="row" style="gap:12px"><span class="grow"><b>تطلع للزبائن</b><br><span class="small muted" id="hdt"></span></span><button type="button" class="sw" id="hd" aria-label="تطلع للزبائن"><i></i></button></div>' +
         '<button class="btn" id="sv">احفظ</button>' + (p ? '<button class="btn red" id="dl">امسح الأكلة</button>' : '') + '</div>', (el, close) => {
           const og = A.$('#og', el);
+          // موظف بلا «تغيير الأسعار»: السعر والخيارات للقراءة بس
+          if (!PM.price) {
+            const lock = () => { ['#pr', '#ws'].forEach(s2 => { const x = A.$(s2, el); if (x) { x.readOnly = true; x.style.opacity = '.6' } }); A.$$('input', og).forEach(x => { x.readOnly = true }); A.$$('button', og).forEach(x => { x.style.display = 'none' }); const ag = A.$('#addg', el); if (ag) ag.style.display = 'none' };
+            setTimeout(() => { lock(); new MutationObserver(lock).observe(og, { childList: true, subtree: true }); const n = document.createElement('p'); n.className = 'small'; n.style.cssText = 'color:#C2410C;margin:0'; n.textContent = 'ما عندك صلاحية تغيّر الأسعار'; const pw = A.$('#prw', el); if (pw) pw.after(n) }, 0);
+          }
+          if (!PM.manager) setTimeout(() => { ['#nct', '#dl'].forEach(s2 => { const x = A.$(s2, el); if (x) x.remove() }) }, 0);
           // الخصم: يطلع للزبون السعر مشطوب ويّا النسبة
           const wasPrev = () => {
             const pr = Number(A.$('#pr', el).value), w = Number(A.$('#ws', el).value), x = A.$('#wsp', el);
@@ -377,8 +412,9 @@
             if (!(price > 0)) return A.toast('اكتب السعر', true);
             const sv = A.$('#sv', el); sv.disabled = true;
             const was = sizes.length ? null : Math.round(Number(A.$('#ws', el).value)) || null;
-            if (was && was <= price) return A.toast('السعر قبل الخصم لازم يكون أكبر من السعر', true);
-            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price, was_price: was, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null, options: opts })); close(); A.toast('انحفظت'); reload() } catch (e) { A.fail(e); sv.disabled = false }
+            if (was && was <= price && PM.price) { sv.disabled = false; return A.toast('السعر قبل الخصم لازم يكون أكبر من السعر', true) }
+            const keep = !PM.price && p; // بلا صلاحية الأسعار: الأسعار والخيارات تبقى مثل ما هي
+            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price: keep ? p.price : price, was_price: keep ? (p.was_price || null) : was, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null, options: keep ? (p.options || []) : opts })); close(); A.toast('انحفظت'); reload() } catch (e) { A.fail(e); sv.disabled = false }
           };
           const dl = A.$('#dl', el); if (dl) dl.onclick = async () => { if (!(await A.ask('تمسح «' + d.name + '»؟', '', 'امسحها', true))) return; try { await A.api.deleteProduct(d.id); close(); reload() } catch (e) { A.fail(e) } };
         });
@@ -388,7 +424,7 @@
 
   // ───────── الحساب ─────────
   A.route('/s/money', async () => {
-    if (!(await ensureShop())) return;
+    if (!(await ensureShop('money'))) return;
     A.view('<div class="spin"></div>', 'shop');
     const all = await A.api.shopMoneyOrders(S.shop.id);
     let range = 'month';
@@ -422,38 +458,74 @@
   // ───────── الإعدادات ─────────
   A.route('/s/settings', async () => {
     if (!(await ensureShop())) return;
-    const s = S.shop;
+    const s = S.shop, PM = S.shopPerm || {};
+    const rowBtn = (id, ic, t, sub, extra) => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I(ic, 20, '#0B7F7B') + '</span><span class="grow"><b>' + t + '</b>' + (sub ? '<br><span class="small muted">' + sub + '</span>' : '') + '</span>' + (extra || I('chev', 18, '#9FB3C4', 2.4)) + '</button>';
+    const tail = '<div class="card" style="padding:4px 18px">' +
+      (PM.manager ? rowBtn('info', 'shop', 'معلومات المحل', 'الاسم، الشعار، الغلاف') + rowBtn('stf', 'people', 'الموظفين', 'ضيف موظف، وحدد شنو يگدر يسوي') : '') +
+      ((S.shopList || []).length > 1 ? rowBtn('sw', 'grid', 'بدّل المحل', (S.shopList || []).length + ' محلات') : '') +
+      A.supportRow('sup') +
+      rowBtn('cust', 'bag', PM.owner ? 'اطلب كزبون' : 'رجوع للتطبيق', '') +
+      '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><span class="grow"><b>اطلع من الحساب</b></span></button></div>';
+    // الموظف العادي: بس اللي يخصه
+    if (!PM.manager) {
+      const root = A.view('<div class="hdr-navy" style="padding-bottom:30px"><h1 class="t t1">الإعدادات</h1><p class="muted" style="margin:2px 0 0">' + esc(s.name) + ' · موظف</p></div>' +
+        '<div class="pad col" style="gap:14px;margin-top:14px"><div class="card"><b>صلاحياتك</b><div class="row mt" style="gap:6px;flex-wrap:wrap">' + [['orders', '📦 الطلبات'], ['menu', '🍽️ المنيو'], ['price', '🏷️ الأسعار'], ['money', '💰 الحساب']].filter(([k]) => PM[k]).map(([k, t]) => '<span class="pill mint">' + t + '</span>').join('') + ((PM.cats || []).length ? '<span class="pill sand">أقسام: ' + esc(PM.cats.join('، ')) + '</span>' : '') + '</div></div>' +
+        A.push.card('pe', 'حتى توصلك الطلبات بدوامك') + tail + '</div>', 'shop');
+      bindTail(root); return;
+    }
     const DAYS = [['س', 6], ['ح', 0], ['ن', 1], ['ث', 2], ['ر', 3], ['خ', 4], ['ج', 5]];
+    let two = !!(s.open2 && s.close2);
+    const tf = (id, lbl, v) => '<label class="field grow" style="height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:0;padding:4px 12px;min-width:0"><span class="tiny muted">' + lbl + '</span><input id="' + id + '" type="time" value="' + esc(String(v || '').slice(0, 5)) + '" style="height:30px;padding:0;font-size:17px;font-weight:700;min-width:0;width:100%"></label>';
     const root = A.view('<div class="hdr-navy" style="padding-bottom:84px"><h1 class="t t1">الإعدادات</h1><p class="muted" style="margin:2px 0 0">' + esc(s.name) + '</p></div>' +
       '<div class="pad overlap col" style="gap:14px;margin-top:-62px">' +
-      '<div class="row" style="height:104px;border-radius:26px;background:' + (s.is_open ? '#1BB5B0' : '#F4F1EA') + ';padding:0 20px;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="grow"><span class="t t2" style="display:block">' + (s.is_open ? 'المحل مفتوح' : 'المحل مسدود') + '</span><span class="small" style="font-weight:500">' + (s.is_open ? 'الطلبات توصلك هسه' : 'ما توصلك طلبات') + '</span></span><button class="sw' + (s.is_open ? ' on' : '') + '" id="op2" aria-label="مفتوح" aria-pressed="' + s.is_open + '"><i>' + (s.is_open ? I('check', 18, '#0B7F7B', 3) : '') + '</i></button></div>' +
-      '<div class="card"><div class="row">' + I('clock', 20, '#0B7F7B') + '<b class="grow">الدوام</b></div><div class="row mt" style="gap:8px"><label class="field grow" style="height:50px"><span class="small muted">من</span><input id="ot" type="time" value="' + esc((s.open_time || '10:00').slice(0, 5)) + '"></label><label class="field grow" style="height:50px"><span class="small muted">لـ</span><input id="ct" type="time" value="' + esc((s.close_time || '23:00').slice(0, 5)) + '"></label></div>' +
+      '<div class="row" style="height:104px;border-radius:26px;background:' + (s.is_open ? '#1BB5B0' : '#F4F1EA') + ';padding:0 20px;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="grow"><span class="t t2" style="display:block">' + (s.is_open ? 'يستقبل طلبات' : 'المحل مسدود') + '</span><span class="small">' + (s.is_open ? (A.shopOpenNow(s) ? 'مفتوح هسه' : 'برّا الدوام هسه — ' + A.closedText(s)) : 'ما توصلك طلبات') + '</span></span><button class="sw' + (s.is_open ? ' on' : '') + '" id="op2" aria-label="المحل مفتوح"><i></i></button></div>' +
+      A.push.card('pe', 'حتى ترن الطلبات حتى لو التطبيق مسدود') +
+      '<div class="card"><div class="row">' + I('clock', 20, '#0B7F7B') + '<b class="grow">الدوام</b></div>' +
+      '<div class="row mt" style="gap:8px"><button type="button" class="chip' + (!two ? ' on' : '') + '" data-two="0">دوام واحد</button><button type="button" class="chip' + (two ? ' on' : '') + '" data-two="1">دوامين — أعزل الظهر</button></div>' +
+      '<p class="lbl" id="l1" style="margin:12px 0 0">' + (two ? '☀️ دوام الصبح' : '') + '</p><div class="row" style="gap:8px">' + tf('ot', 'يفتح', s.open_time || '10:00') + tf('ct', 'يسكّر', s.close_time || '23:00') + '</div>' +
+      '<div id="sh2" style="' + (two ? '' : 'display:none') + '"><p class="lbl" style="margin:10px 0 0">🌙 دوام العصر</p><div class="row" style="gap:8px">' + tf('ot2', 'يرجع يفتح', s.open2 || '16:00') + tf('ct2', 'يسكّر', s.close2 || '23:00') + '</div></div>' +
       '<div class="row between mt">' + DAYS.map(([t, d]) => '<button class="dy" data-d="' + d + '" style="width:38px;height:38px;border-radius:50%;border:0;font-weight:700;' + ((s.open_days || []).includes(d) ? 'background:#0F2A44;color:#fff' : 'background:#F4F1EA;color:#6B7E90') + '">' + t + '</button>').join('') + '</div>' +
-      '<p class="tiny muted" style="margin:8px 0 0">الدوام للعرض بس، والمحل يفتح ويسد من الزر فوك.</p></div>' +
-      '<div class="card row"><span class="grow"><b>وقت التجهيز</b><br><span class="small muted">الزبون يشوفه قبل ما يطلب</span></span><button class="icon-btn" id="pm" aria-label="نقّص">' + I('minus', 18, '#0F2A44', 2.6) + '</button><span style="min-width:56px;text-align:center"><b class="t num" style="font-size:24px" id="pv">' + s.prep_minutes + '</b><br><span class="tiny muted">دقيقة</span></span><button class="icon-btn" id="pp" style="background:#0F2A44" aria-label="زيد">' + I('plus', 18, '#fff', 2.6) + '</button></div>' +
-      '<button class="btn" id="sv">احفظ</button>' +
-      '<div class="card" style="padding:4px 18px">' +
-      '<button class="list-row" id="info" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('shop', 20, '#0B7F7B') + '</span><span class="grow"><b>معلومات المحل</b><br><span class="small muted">الاسم، الشعار، الغلاف</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
-      A.supportRow('sup') +
-      '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><span class="grow"><b>اطلب كزبون</b></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
-      '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><span class="grow"><b>اطلع من الحساب</b></span></button></div></div>', 'shop');
+      '<p class="tiny muted" style="margin:8px 0 0">برّا الدوام المحل يطلع «مسدود» للزبون، ويگدر يحجز طلب لوقت الدوام.</p></div>' +
+      '<div class="card row"><span class="grow"><b>وقت التجهيز</b><br><span class="small muted">الزبون يشوفه قبل ما يطلب</span></span><button class="icon-btn" id="pm" aria-label="نقّص">' + I('minus', 18, '#0F2A44', 2.6) + '</button><span style="min-width:56px;text-align:center"><b class="t num" id="pv" style="font-size:24px">' + s.prep_minutes + '</b><br><span class="tiny muted">دقيقة</span></span><button class="icon-btn" id="pp" aria-label="زيّد">' + I('plus', 18, '#0F2A44', 2.6) + '</button></div>' +
+      '<button class="btn" id="sv">احفظ</button>' + tail + '</div>', 'shop');
     let prep = s.prep_minutes, days = (s.open_days || []).slice();
+    A.$$('[data-two]', root).forEach(b => b.onclick = () => { two = b.dataset.two === '1'; A.$$('[data-two]', root).forEach(x => x.classList.toggle('on', x === b)); A.$('#sh2', root).style.display = two ? '' : 'none'; A.$('#l1', root).textContent = two ? '☀️ دوام الصبح' : '' });
     A.$('#pm', root).onclick = () => { prep = Math.max(5, prep - 5); A.$('#pv', root).textContent = prep };
     A.$('#pp', root).onclick = () => { prep = Math.min(120, prep + 5); A.$('#pv', root).textContent = prep };
     A.$$('.dy', root).forEach(b => b.onclick = () => { const d = Number(b.dataset.d); days = days.includes(d) ? days.filter(x => x !== d) : days.concat(d); b.style.background = days.includes(d) ? '#0F2A44' : '#F4F1EA'; b.style.color = days.includes(d) ? '#fff' : '#6B7E90' });
     A.$('#op2', root).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { is_open: !s.is_open }); A.render() } catch (e) { A.fail(e) } };
-    A.$('#sv', root).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { prep_minutes: prep, open_time: A.$('#ot', root).value, close_time: A.$('#ct', root).value, open_days: days }); A.toast('انحفظت') } catch (e) { A.fail(e) } };
+    A.$('#sv', root).onclick = async () => {
+      const v = id => A.$(id, root).value, o1 = v('#ot'), c1 = v('#ct'), o2 = v('#ot2'), c2 = v('#ct2');
+      if (!o1 || !c1) return A.toast('اكتب وقت الفتح والتسكير', true);
+      if (two) {
+        if (!o2 || !c2) return A.toast('اكتب دوام العصر', true);
+        const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+        if (m(c1) <= m(o1)) return A.toast('دوام الصبح لازم يسكّر بعد ما يفتح', true);
+        if (m(o2) < m(c1)) return A.toast('دوام العصر لازم يبدي بعد ما يخلص الصبح', true);
+      }
+      if (!days.length) return A.toast('اختار يوم واحد على الأقل', true);
+      try { S.shop = await A.api.updateShop(s.id, { prep_minutes: prep, open_time: o1, close_time: c1, open2: two ? o2 : null, close2: two ? c2 : null, open_days: days }); A.toast('انحفظت') } catch (e) { A.fail(e) }
+    };
     A.$('#info', root).onclick = () => {
       const d = { logo_url: s.logo_url, cover_url: s.cover_url };
-      A.sheet('<h2 class="t t2">معلومات المحل</h2><div class="row mt"><button id="lg" class="photo" style="width:78px;height:78px;border-radius:22px;flex:none;' + (d.logo_url ? 'background-image:url(\'' + esc(d.logo_url) + '\')' : 'border:2px dashed #0B7F7B') + '">' + (d.logo_url ? '' : I('cam', 24, '#0B7F7B')) + '</button><label class="field grow"><input id="nm" value="' + esc(s.name) + '"></label></div>' +
+      A.sheet('<h2 class="t t2">معلومات المحل</h2><div class="row mt"><button id="lg" class="photo" style="width:78px;height:78px;border-radius:22px;flex:none;' + (d.logo_url ? 'background-image:url(\'' + esc(d.logo_url) + '\')' : 'border:2px dashed #0B7F7B') + '">' + (d.logo_url ? '' : I('cam', 24, '#0B7F7B')) + '</button><label class="field grow"><input id="nm" value="' + esc(s.name) + '" placeholder="اسم المحل"></label></div>' +
         '<button id="cv" class="photo mt" style="width:100%;height:120px;border-radius:20px;flex-direction:column;font-weight:600;' + (d.cover_url ? 'background-image:url(\'' + esc(d.cover_url) + '\')' : 'border:2px dashed #0B7F7B') + '">' + (d.cover_url ? '' : I('cam', 26, '#0B7F7B') + 'صورة الغلاف') + '</button><button class="btn mt" id="sv2">احفظ</button>', (el, close) => {
           const up = (id, key, max) => A.$(id, el).onclick = async () => { try { const u = await A.uploadPhoto('pics', { max }); if (u) { d[key] = u; const b = A.$(id, el); b.style.backgroundImage = 'url("' + u + '")'; b.innerHTML = ''; b.style.border = '0' } } catch (e) { A.fail(e) } };
           up('#lg', 'logo_url', 600); up('#cv', 'cover_url', 1400);
           A.$('#sv2', el).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { name: A.$('#nm', el).value.trim() || s.name, logo_url: d.logo_url, cover_url: d.cover_url }); close(); A.render() } catch (e) { A.fail(e) } };
         });
     };
+    A.$('#stf', root).onclick = () => A.go('/s/staff');
+    bindTail(root);
+  });
+  function bindTail(root) {
     A.bindSupportRow(root, 'sup', 'shop');
+    A.push.bind(root, 'pe', 'shop');
+    const sw = A.$('#sw', root);
+    if (sw) sw.onclick = () => A.sheet('<h2 class="t t2">بدّل المحل</h2><div class="col mt" style="gap:8px">' + S.shopList.map(x => '<button class="card row" data-sh="' + x.id + '" style="border:0;text-align:right;gap:12px;' + (x.id === S.shop.id ? 'box-shadow:inset 0 0 0 2px #1BB5B0' : '') + '">' + A.logoBox(x, 44, 12) + '<span class="grow"><b>' + esc(x.name) + '</b><br><span class="tiny muted">' + (x.owner ? 'محلك' : x.manager ? 'مدير' : 'موظف') + '</span></span></button>').join('') + '</div>', (el, close) => {
+      A.$$('[data-sh]', el).forEach(b => b.onclick = async () => { close(); A.stopShopWatch(); A.store.set('shopId', b.dataset.sh); S.shop = S.shopPerm = null; await loadShop(); A.go(FIRST(), true) });
+    });
     A.$('#cust', root).onclick = () => { A.stopShopWatch(); A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = () => { A.stopShopWatch(); A.logout() };
-  });
+  }
 })();

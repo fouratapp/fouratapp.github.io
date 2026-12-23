@@ -5,6 +5,7 @@
   function ensureAdmin(need) {
     if (!A.isStaff()) { A.setRole('customer'); A.go('/home', true); return false }
     if (S.role !== 'admin') A.setRole('admin');
+    A.push.refresh('admin');
     if (need && ![].concat(need).some(A.can)) { A.toast('ما عندك صلاحية لهاي الصفحة', true); A.go('/a/home', true); return false }
     if (!S._supT && A.refreshSupUnread) { S._supT = 1; A.refreshSupUnread(); setInterval(() => { if (S.role === 'admin') A.refreshSupUnread() }, 60000) }
     return true;
@@ -12,7 +13,7 @@
   A.admEnsure = ensureAdmin;
   const late = o => {
     const t = Date.now(), c = new Date(o.created_at).getTime();
-    if (o.status === 'pending') return t - c > 5 * 6e4;
+    if (o.status === 'pending') return t - Math.max(c, o.scheduled_for ? new Date(o.scheduled_for).getTime() - ((o.prep_minutes || 15) + 15) * 6e4 : 0) > 5 * 6e4;
     if (o.status === 'accepted') return t - new Date(o.accepted_at).getTime() > ((o.prep_minutes || 15) + 10) * 6e4;
     if (o.status === 'ready') return t - new Date(o.ready_at).getTime() > 15 * 6e4;
     if (o.status === 'picked') return t - new Date(o.picked_at).getTime() > 30 * 6e4;
@@ -195,9 +196,10 @@
     const st = S.settings;
     const num = (k, label, unit, mul) => '<label class="row" style="padding:8px 0;border-bottom:1px solid #F0EBE1"><span class="grow">' + label + '</span><span class="field" style="height:44px;width:130px"><input data-k="' + k + '" data-mul="' + (mul || 1) + '" type="number" inputmode="decimal" value="' + (Number(st[k] == null ? (k === 'pay_days' ? 7 : 0) : st[k]) * (mul || 1)) + '" style="text-align:center"><span class="small muted">' + unit + '</span></span></label>';
     const item = (href, ic, t, sub, badge) => '<a href="#' + href + '" class="list-row" style="text-decoration:none;color:inherit;border-bottom:1px solid #F0EBE1"><span class="ico">' + I(ic, 20, '#0B7F7B') + '</span><span class="grow"><b>' + t + '</b><br><span class="tiny muted">' + sub + '</span></span>' + (badge ? '<span class="pill tq"><span class="num">' + badge + '</span></span>' : '') + I('chev', 18, '#9FB3C4', 2.4) + '</a>';
-    const menu = [A.can('orders') ? item('/a/support', 'chat', 'الدعم', 'رسايل المحلات والسواق والزبائن', S.supUnread) : '', A.can('money') ? item('/a/reports', 'chart', 'التقارير', 'الطلبات والمبيعات لكل محل وسائق') : '', A.can('shops') ? item('/a/banners', 'grid', 'البانرات', 'صور الرئيسية للزبائن') : '', own ? item('/a/team', 'people', 'الفريق', 'ناس يساعدوك بصلاحيات') : ''].join('');
+    const menu = [A.can('orders') ? item('/a/support', 'chat', 'الدعم', 'رسايل المحلات والسواق والزبائن', S.supUnread) : '', A.can('money') ? item('/a/reports', 'chart', 'التقارير', 'الطلبات والمبيعات لكل محل وسائق') : '', A.can('shops') ? item('/a/banners', 'grid', 'البانرات', 'صور الرئيسية للزبائن') : '', A.can('drivers') ? item('/a/shifts', 'clock', 'شفتات السواق', 'الأوقات والحجوزات — الذهبي يحجز أول') : '', own ? item('/a/team', 'people', 'الفريق', 'ناس يساعدوك بصلاحيات') : ''].join('');
     const root = A.view(head('المزيد', '<p class="small muted" style="position:relative;margin:8px 0 0">' + (own ? 'المؤسس — كل الصلاحيات' : 'فريق — ' + esc(A.permTxt ? A.permTxt(S.profile.staff_perms) : '')) + '</p>') + '<div class="pad">' +
       (menu ? '<div class="card mt" style="padding:4px 18px">' + menu + '</div>' : '') +
+      (own ? '<div id="pushbox"></div>' : A.push.card('pe', 'حتى توصلك رسايل الدعم على هذا الموبايل')) +
       (own ? '<div class="row mt2" style="height:92px;border-radius:24px;background:' + (st.ordering_open !== false ? '#1BB5B0' : '#FDEEE6') + ';padding:0 20px"><span class="grow"><b class="t t3">' + (st.ordering_open !== false ? 'الطلبات مفتوحة' : 'الطلبات مسدودة') + '</b><br><span class="small">لكل الزبائن</span></span><button class="sw' + (st.ordering_open !== false ? ' on' : '') + '" id="oo" aria-label="الطلبات مفتوحة"><i></i></button></div>' +
         '<div class="card row mt" style="gap:12px"><span class="grow"><b>الدور بين السواق</b><br><span class="small muted">' + (st.dispatch_queue !== false ? 'الطلب يروح لسائق واحد <span class="num">20</span> ثانية: الذهبي أول، واللي ينتظر أكثر' : 'الطلب يرن لكل السواق سوية') + '</span></span><button class="sw' + (st.dispatch_queue !== false ? ' on' : '') + '" id="dq" aria-label="الدور بين السواق"><i></i></button></div>' +
         '<h2 class="t t3 mt2">الأجور</h2><div class="card mt">' + num('commission_rate', 'عمولة المحل', '%', 100) + num('service_fee', 'رسوم الخدمة', 'د.ع') + num('delivery_base', 'التوصيل داخل المدينة', 'د.ع') + num('delivery_step_fee', 'زيادة برّا المدينة', 'د.ع') + num('delivery_step_m', 'كل', 'متر') + num('delivery_max', 'أعلى أجرة', 'د.ع') + num('city_radius_m', 'نصف قطر المدينة', 'متر') + num('pay_days', 'مهلة التسديد', 'يوم') +
@@ -227,5 +229,6 @@
     A.$$('[data-pe]', root).forEach(b => b.onclick = () => promoSheet(promos.find(p => p.id === b.dataset.pe)));
     A.$('#cust', root).onclick = () => { A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = () => A.logout();
+    if (own) A.pushAdminCard(A.$('#pushbox', root)); else A.push.bind(root, 'pe', 'admin');
   });
 })();

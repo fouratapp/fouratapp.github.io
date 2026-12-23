@@ -12,9 +12,10 @@
     if (!S.driver) { A.go('/join-driver', true); return null }
     if (S.driver.status !== 'active') { A.go('/pending', true); return null }
     if (S.driver.online) startWatch(); else stopWatch();
-    watchMine();
+    watchMine(); A.push.refresh('driver');
     return S.driver;
   }
+  A.ensureDriver = ensureDriver;
   // الإدارة عطتك طلب (أو نقلته منك)
   const mine = new Set();
   let mineOff = null;
@@ -102,6 +103,8 @@
       '<div class="row between" style="position:relative"><span><span class="small muted">' + title + '</span><span class="t t2" style="display:block">هلا ' + esc((d.full_name || '').split(' ')[0]) + ' <span style="font-size:18px">' + (A.LEVELS[d.level] || A.LEVELS.bronze).e + '</span></span></span>' +
       '<button id="on" class="pill" style="border:0;height:40px;padding:0 16px;font-size:15px;' + (d.online ? 'background:#1BB5B0;color:#0F2A44' : 'background:rgba(255,255,255,.12);color:#fff') + '">' + (d.online ? '● شغّال' : '○ طافي') + '</button></div>' + (extra || '') + '</div>';
   }
+  A.drvHeader = (t, x) => hdr(t, x);
+  A.drvBindOn = r => bindOn(r);
   function bindOn(root) {
     const b = A.$('#on', root); if (!b) return;
     b.onclick = async () => {
@@ -114,19 +117,26 @@
   A.route('/d/home', async () => {
     if (!(await ensureDriver())) return;
     A.view('<div class="spin"></div>', 'driver');
+    let shb = null, shAt = 0;
     const draw = async () => {
+      if (Date.now() - shAt > 12e4) { shAt = Date.now(); shb = await A.api.shiftBoard().catch(() => null) }
       const [mine, offers] = await Promise.all([A.api.driverOrders(), S.driver.online ? A.api.offers() : Promise.resolve([])]);
+      // الشفت: شغّال بيه، أو القادم خلال 12 ساعة
+      const myB = ((shb && shb.mine) || []).filter(b => !b.ended_at && new Date(b.ends_at).getTime() > Date.now());
+      const onSh = myB.find(b => b.started_at), nextSh = !onSh && myB.find(b => new Date(b.starts_at).getTime() - Date.now() < 12 * 36e5);
+      const shLine = onSh ? '<a href="#/d/shifts" class="card row mt" style="text-decoration:none;color:inherit;background:#E3F6F4;box-shadow:none;gap:10px"><span style="width:10px;height:10px;border-radius:50%;background:#1BB5B0;flex:none"></span><span class="grow"><b>انت بشفتك هسه</b><br><span class="small muted">المشاوير توصلك قبل غيرك · يخلص ' + A.hm(onSh.ends_at) + '</span></span>' + I('chev', 18, '#0B7F7B', 2.4) + '</a>'
+        : nextSh ? '<a href="#/d/shifts" class="card row mt" style="text-decoration:none;color:inherit;background:#FBF3D9;box-shadow:none;gap:10px"><span style="font-size:20px">⏰</span><span class="grow"><b>شفتك ' + esc(A.whenText(new Date(nextSh.starts_at))) + '</b><br><span class="small muted">' + (Date.now() >= new Date(nextSh.starts_at).getTime() - 15 * 6e4 ? 'دوس «بدّيت الشفت» من تكون بالمدينة' : 'لا تتأخر — التأخير ينقّص نقاطك') + '</span></span>' + I('chev', 18, '#8A6A10', 2.4) + '</a>' : '';
       const trip = mine.find(o => LIVE.includes(o.status));
       const today = mine.filter(o => o.status === 'delivered' && A.dayLabel(o.delivered_at) === 'اليوم');
       const root = A.$('#app .page');
       root.innerHTML = hdr('الطلبات', '<div class="row mt" style="position:relative;gap:10px"><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">توصيلات اليوم</span><b class="num">' + today.length + '</b></div><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">أجورك اليوم</span><b class="num">' + fmt(today.reduce((a, o) => a + o.delivery_fee, 0)) + '</b></div></div>') +
-        '<div class="pad">' +
+        '<div class="pad">' + A.push.card('pe', 'حتى يرن الموبايل بالمشاوير حتى لو التطبيق مسدود') + shLine +
         (trip ? '<a href="#/d/trip/' + trip.id + '" class="card row mt" style="background:#1BB5B0;text-decoration:none;color:#0F2A44;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="ico" style="background:#0F2A44;width:52px;height:52px">' + I('scooter', 26, '#1BB5B0') + '</span><span class="grow"><b class="t t3">مشوارك الحالي</b><br><span class="small">' + esc(trip.shops && trip.shops.name || '') + ' · ' + A.STATUS[trip.status] + '</span></span>' + I('chev', 22, '#0F2A44', 2.6) + '</a>' : '') +
         (!S.driver.online ? '<div class="empty">' + I('moto', 60, '#9FB3C4', 1.6) + '<p class="t t3">انت طافي</p><p class="small">شغّل حتى توصلك المشاوير</p><button class="btn" id="on2" style="width:auto;display:inline-flex;margin-top:10px">شغّلني</button></div>'
           : '<h2 class="t t3 mt2">مشاوير متاحة</h2>' + (offers.length ? '<div class="col mt" style="gap:12px">' + offers.map(f => '<div class="card"><div class="row between"><span><b class="t t3">' + esc(f.shop_name) + '</b><br><span class="small muted">لـ ' + esc(f.addr_label || 'بيت الزبون') + (f.shop_lat ? ' · <span class="num">' + A.km(A.distM(f.shop_lat, f.shop_lng, f.addr_lat, f.addr_lng)) + '</span>' : '') + '</span></span><span style="text-align:left"><span class="small muted">أجرتك</span><br><b class="t num" style="font-size:24px;color:#0B7F7B">' + fmt(f.delivery_fee) + '</b></span></div>' +
             '<div class="row mt" style="gap:8px;flex-wrap:wrap"><span class="pill sand">تستلم <span class="num">' + fmt(f.total) + '</span></span><span class="pill sand"><span class="num">' + f.items_count + '</span> أغراض</span>' + (A.offerTurn(f, S.driver.id) ? '<span class="pill" style="background:#FBF3D9;color:#8A6A10">🔒 دورك</span>' : '') + '</div>' + (trip ? '' : '<button class="btn navy mt" data-take="' + f.order_id + '">آخذه</button>') + '</div>').join('') + '</div>'
             : '<div class="empty">' + LOGO(70, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو مشاوير هسه</p><p class="small">من يجي مشوار، الموبايل يرن</p></div>')) + '</div>';
-      bindOn(root);
+      bindOn(root); A.push.bind(root, 'pe', 'driver');
       const on2 = A.$('#on2', root); if (on2) on2.onclick = () => A.$('#on', root).click();
       A.$$('[data-take]', root).forEach(b => b.onclick = async () => { b.disabled = true; mine.add(b.dataset.take); try { await A.api.claim(b.dataset.take); A.go('/d/trip/' + b.dataset.take) } catch (e) { A.fail(e); draw() } });
     };

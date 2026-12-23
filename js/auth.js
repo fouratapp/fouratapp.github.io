@@ -10,9 +10,10 @@
     const r = S.role;
     if (r === 'admin' && A.isStaff()) return A.go('/a/home', true);
     if (r === 'shop') {
-      S.shop = await A.api.myShop();
+      S.shop = S.shopPerm = null;
+      await A.loadShop();
       if (!S.shop) return A.go('/join-shop', true);
-      return A.go(S.shop.status === 'active' ? '/s/orders' : '/pending', true);
+      return A.go(S.shop.status === 'active' ? A.shopFirst() : '/pending', true);
     }
     if (r === 'driver') {
       S.driver = await A.api.myDriver();
@@ -30,7 +31,7 @@
     try { await A.api.signOut() } catch (e) { }
     try { A.stopShopWatch && A.stopShopWatch(); A.stopDriverWatch && A.stopDriverWatch(); A.stopDriverMine && A.stopDriverMine(); A.Ring && A.Ring.stop && A.Ring.stop() } catch (e) { }
     A.$$('.ring').forEach(x => x.remove());
-    S.user = S.profile = S.shop = S.driver = null; S.address = null; A.store.del('address'); A.cartClear();
+    S.user = S.profile = S.shop = S.driver = S.shopPerm = S.shopList = null; S.address = null; A.store.del('shopId'); A.store.del('address'); A.cartClear();
     A.go('/login', true);
   };
 
@@ -285,9 +286,9 @@
   // ───────── ننتظر الموافقة ─────────
   A.route('/pending', async () => {
     const isShop = S.role === 'shop';
-    const rec = isShop ? (S.shop = await A.api.myShop()) : (S.driver = await A.api.myDriver());
+    const rec = isShop ? (S.shop = S.shopPerm = null, await A.loadShop()) : (S.driver = await A.api.myDriver());
     if (!rec) return A.go(isShop ? '/join-shop' : '/join-driver', true);
-    if (rec.status === 'active') return A.go(isShop ? '/s/orders' : '/d/home', true);
+    if (rec.status === 'active') return A.go(isShop ? A.shopFirst() : '/d/home', true);
     const rejected = rec.status === 'rejected' || rec.status === 'suspended';
     const st = (state, title, sub, last) => {
       const dot = state === 'done' ? '<span style="flex:none;width:32px;height:32px;border-radius:50%;background:#0B7F7B;display:flex;align-items:center;justify-content:center">' + I('check', 18, '#fff', 3) + '</span>'

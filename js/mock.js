@@ -43,6 +43,9 @@
   let db; try { db = JSON.parse(localStorage.getItem(K)) || seed() } catch (e) { db = seed() }
   db.order_asks = db.order_asks || []; db.banners = db.banners || []; db.payments = db.payments || []; db.support = db.support || []; db.payNo = db.payNo || 0;
   db.profiles.forEach(p => { p.staff_perms = p.staff_perms || [] });
+  db.shop_staff = db.shop_staff || [];
+  db.shift_bookings = db.shift_bookings || [];
+  db.shift_slots = db.shift_slots || [0, 1, 2, 3, 4, 5, 6].flatMap(d => [{ id: 'sl' + d + 'a', dow: d, starts: '10:00', ends: '16:00', capacity: 3, active: true }, { id: 'sl' + d + 'b', dow: d, starts: '16:00', ends: '23:00', capacity: 3, active: true }]);
   const save = () => { try { localStorage.setItem(K, JSON.stringify(db)) } catch (e) { } };
   save();
   const subs = [];
@@ -60,7 +63,13 @@
   const isOwner = () => !!(me() && me().is_admin);
   const can = p => !!(me() && !me().blocked && (me().is_admin || (me().staff_perms || []).includes(p)));
   const isAdmin = () => !!(me() && (me().is_admin || (me().staff_perms || []).length));
-  const ownsShop = id => !!db.shops.find(s => s.id === id && s.owner_id === db.session);
+  const staffOf = id => db.shop_staff.find(x => x.shop_id === id && x.user_id === db.session && x.active);
+  const ownsShop = id => !!db.shops.find(s => s.id === id && s.owner_id === db.session) || !!(staffOf(id) && staffOf(id).is_manager);
+  const shopCan = (id, p) => { if (ownsShop(id)) return true; const m = staffOf(id); if (!m) return false; return p === 'any' || (p === 'orders' && m.can_orders) || (p === 'menu' && m.can_menu) || (p === 'price' && m.can_menu && m.can_price) || (p === 'money' && m.can_money) };
+  const bgNow = d => { const t = new Date((d || new Date()).getTime() + 3 * 36e5); return { ymd: t.toISOString().slice(0, 10), dow: t.getUTCDay(), min: t.getUTCHours() * 60 + t.getUTCMinutes() } };
+  const wkStart = ymd => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10) };
+  const ymdAdd = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) };
+  const atBg = (ymd, hm) => new Date(ymd + 'T' + String(hm).slice(0, 5) + ':00+03:00');
   const activeDriver = () => !!db.drivers.find(d => d.id === db.session && d.status === 'active');
   function dist(a, b, c, d) { return App.distM(a, b, c, d) }
   function fee(lat, lng) {
@@ -154,21 +163,23 @@
     async addAddress(a) { const r = Object.assign({ id: uid(), user_id: db.session, created_at: now(), is_default: true }, a); db.addresses.unshift(r); save(); return clone(r) },
     async shops() { await wait(); return clone(db.shops.filter(s => s.status === 'active').sort((a, b) => a.sort - b.sort)) },
     async shopById(id) { const s = db.shops.find(s => s.id === id && (s.status === 'active' || s.owner_id === db.session || isAdmin())); return s ? clone(s) : null },
-    async menu(shopId) { await wait(); const own = ownsShop(shopId) || isAdmin(); return { cats: clone(db.categories.filter(c => c.shop_id === shopId).sort((a, b) => a.sort - b.sort)), prods: clone(db.products.filter(p => p.shop_id === shopId && (own || !p.hidden)).sort((a, b) => a.sort - b.sort)) } },
+    async menu(shopId) { await wait(); const own = shopCan(shopId, 'menu') || isAdmin(); return { cats: clone(db.categories.filter(c => c.shop_id === shopId).sort((a, b) => a.sort - b.sort)), prods: clone(db.products.filter(p => p.shop_id === shopId && (own || !p.hidden)).sort((a, b) => a.sort - b.sort)) } },
     async promos() { return db.promos.filter(p => p.active).map(p => Object.assign(clone(p), { shops: clone(db.shops.find(s => s.id === p.shop_id)) })) },
     async quote(shopId, items, lat, lng) {
       const sub = items.reduce((a, it) => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); return a + (p ? unitOf(p, it.opts).unit * it.qty : 0) }, 0);
       const f = fee(lat, lng); return { items_total: sub, delivery_fee: f, service_fee: db.settings.service_fee, total: sub + f + db.settings.service_fee };
     },
-    async placeOrder(shopId, items, addr, note) {
+    async placeOrder(shopId, items, addr, note, when) {
       await wait(400); const u = me(); if (!u) err('لازم تسجّل دخول');
       if (!db.settings.ordering_open) err('الطلبات مسدودة هسه');
       const s = db.shops.find(s => s.id === shopId); if (!s || s.status !== 'active') err('المحل مو موجود');
       if (!s.is_open) err('المحل مسدود هسه'); if (s.owner_id === u.id) err('ما تگدر تطلب من محلك');
+      if (!when) { if (!App.shopOpenAt(s, new Date())) err('المحل مسدود هسه — تگدر تحجز لوقت يكون مفتوح بيه') }
+      else { const w = new Date(when); if (w < Date.now() + 20 * 6e4) err('اختار وقت بعد 20 دقيقة على الأقل'); if (w > Date.now() + 2 * 864e5) err('تگدر تحجز لحد يومين بس'); if (!App.shopOpenAt(s, w)) err('المحل مسدود بهذا الوقت') }
       let sub = 0; items.forEach(it => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); if (!p || p.hidden) err('أكلة مو موجودة'); if (!p.available) err('«' + p.name + '» خلصانة هسه'); const u = unitOf(p, it.opts); sub += u.unit * it.qty });
       const num = db.orders.filter(o => o.shop_id === shopId).reduce((a, o) => Math.max(a, o.number), 0) + 1;
       const o = { id: uid(), number: num, customer_id: u.id, shop_id: shopId, driver_id: null, status: 'pending', customer_name: u.name, customer_phone: u.phone, addr_lat: addr.lat, addr_lng: addr.lng, addr_label: addr.label, addr_landmark: addr.landmark, note: note || null, items_total: sub, delivery_fee: fee(addr.lat, addr.lng), service_fee: db.settings.service_fee, commission: Math.round(sub * db.settings.commission_rate), prep_minutes: null, created_at: now(), shop_cash_paid: false, commission_settled: false, service_settled: false, rating: null };
-      o.total = o.items_total + o.delivery_fee + o.service_fee;
+      o.total = o.items_total + o.delivery_fee + o.service_fee; o.scheduled_for = when ? new Date(when).toISOString() : null;
       db.orders.unshift(o);
       items.forEach(it => { const p = db.products.find(p => p.id === it.product_id); const u = unitOf(p, it.opts); db.order_items.push({ id: uid(), order_id: o.id, product_id: p.id, name: p.name, price: u.unit, qty: it.qty, note: it.note || null, options: u.label }) });
       save(); emit('orders', o, 'INSERT'); return clone(o);
@@ -230,14 +241,15 @@
     async shopOrders(shopId) { return db.orders.filter(o => o.shop_id === shopId).map(withItems) },
     async shopMoneyOrders(shopId) { return clone(db.orders.filter(o => o.shop_id === shopId && o.status === 'delivered')) },
     async respond(id, accept, prep, reason) {
-      const o = db.orders.find(o => o.id === id && o.status === 'pending' && ownsShop(o.shop_id)); if (!o) err('الطلب مو موجود أو انرد عليه');
+      const o = db.orders.find(o => o.id === id && o.status === 'pending' && shopCan(o.shop_id, 'orders')); if (!o) err('الطلب مو موجود أو انرد عليه');
+      if (accept && o.scheduled_for && Date.now() < new Date(o.scheduled_for).getTime() - ((db.shops.find(s => s.id === o.shop_id).prep_minutes || 15) + 15) * 6e4) err('هذا طلب محجوز — تگدر تقبله من يقرب وقته');
       return accept ? upd(o, { status: 'accepted', accepted_at: now(), prep_minutes: prep || db.shops.find(s => s.id === o.shop_id).prep_minutes }) : upd(o, { status: 'rejected', cancelled_at: now(), reject_reason: reason || null });
     },
-    async ready(id) { const o = db.orders.find(o => o.id === id && o.status === 'accepted' && ownsShop(o.shop_id)); if (!o) err('ما يصير هسه'); return upd(o, { status: 'ready', ready_at: now() }) },
+    async ready(id) { const o = db.orders.find(o => o.id === id && o.status === 'accepted' && shopCan(o.shop_id, 'orders')); if (!o) err('ما يصير هسه'); return upd(o, { status: 'ready', ready_at: now() }) },
     async confirmCash(shopId, driverId) { let n = 0; db.orders.forEach(o => { if (o.shop_id === shopId && o.driver_id === driverId && o.status === 'delivered' && !o.shop_cash_paid) { o.shop_cash_paid = true; o.shop_cash_at = now(); n++ } }); save(); return n },
     async saveCategory(c) { if (c.id) { Object.assign(db.categories.find(x => x.id === c.id), c) } else { c = Object.assign({ id: uid(), sort: 0 }, c); db.categories.push(c) } save(); return clone(c) },
     async deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); db.products.forEach(p => { if (p.category_id === id) p.category_id = null }); save() },
-    async saveProduct(p) { p = cleanOpts(Object.assign({}, p)); delete p._k; if (p.was_price && (p.was_price <= p.price || (p.options || []).some(g => g.t === 'size'))) p.was_price = null; if (p.id) { Object.assign(db.products.find(x => x.id === p.id), p) } else { p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now() }, p); db.products.push(p) } save(); return clone(p) },
+    async saveProduct(p) { { const ex = p.id && db.products.find(x => x.id === p.id), sid = ex ? ex.shop_id : p.shop_id; if (!shopCan(sid, ex ? 'menu' : 'price')) err('ما عندك صلاحية'); if (ex && !shopCan(sid, 'price') && (Number(p.price) !== Number(ex.price) || JSON.stringify(p.options || []) !== JSON.stringify(ex.options || []))) err('ما عندك صلاحية تغيّر الأسعار') } p = cleanOpts(Object.assign({}, p)); delete p._k; if (p.was_price && (p.was_price <= p.price || (p.options || []).some(g => g.t === 'size'))) p.was_price = null; if (p.id) { Object.assign(db.products.find(x => x.id === p.id), p) } else { p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now() }, p); db.products.push(p) } save(); return clone(p) },
     async setAvailable(id, v) { db.products.find(p => p.id === id).available = v; save() },
     async deleteProduct(id) { db.products = db.products.filter(p => p.id !== id); save() },
     async myDriver() { const d = db.drivers.find(d => d.id === db.session); return d ? clone(d) : null },
@@ -359,6 +371,55 @@
     async signed(path) { return path && path.length > 3 ? path : '' },
     async upload(bucket, blob) { await wait(200); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob) }) },
     async savePushToken() { },
+    // ── موظفين المحل ──
+    async myShops() {
+      const own = db.shops.filter(s => s.owner_id === db.session).map(s => ({ id: s.id, name: s.name, logo_url: s.logo_url, status: s.status, owner: true, manager: true, orders: true, menu: true, price: true, money: true, cats: [] }));
+      const st = db.shop_staff.filter(x => x.user_id === db.session && x.active).map(x => { const s = db.shops.find(y => y.id === x.shop_id); return s && { id: s.id, name: s.name, logo_url: s.logo_url, status: s.status, owner: false, manager: x.is_manager, orders: x.is_manager || x.can_orders, menu: x.is_manager || x.can_menu, price: x.is_manager || (x.can_menu && x.can_price), money: x.is_manager || x.can_money, cats: x.is_manager ? [] : (x.cats || []) } }).filter(Boolean);
+      return clone(own.concat(st));
+    },
+    async staffList(shopId) { if (!ownsShop(shopId)) err('بس صاحب المحل أو المدير'); return clone(db.shop_staff.filter(x => x.shop_id === shopId).map(x => { const p = db.profiles.find(y => y.id === x.user_id) || {}; return Object.assign({}, x, { name: p.name, phone: p.phone }) })) },
+    async staffSet(shopId, phone, d) {
+      if (!ownsShop(shopId)) err('بس صاحب المحل أو المدير'); const isOwn = !!db.shops.find(s => s.id === shopId && s.owner_id === db.session);
+      const ph = App.normPhone(phone); if (!ph) err('اكتب رقم صحيح'); const p = db.profiles.find(x => x.phone === ph); if (!p) err('هذا الرقم ما دخل لفرات بعد — خلّيه يدخل مرة وحدة أول');
+      if (db.shops.find(s => s.id === shopId).owner_id === p.id) err('هذا صاحب المحل');
+      let m = db.shop_staff.find(x => x.shop_id === shopId && x.user_id === p.id);
+      if (!isOwn && (d.is_manager || (m && m.is_manager))) err('بس صاحب المحل يضيف أو يعدّل مدير');
+      if (!m) { m = { id: uid(), shop_id: shopId, user_id: p.id, created_at: now() }; db.shop_staff.push(m) }
+      Object.assign(m, { is_manager: !!d.is_manager, can_orders: d.can_orders !== false, can_menu: !!d.can_menu, can_price: !!d.can_price, can_money: !!d.can_money, cats: d.cats || [], ord_from: d.ord_from || null, ord_to: d.ord_to || null, active: d.active !== false });
+      save(); return clone(m);
+    },
+    async staffRemove(shopId, id) { if (!ownsShop(shopId)) err('ما يصير'); const m = db.shop_staff.find(x => x.id === id); const isOwn = !!db.shops.find(s => s.id === shopId && s.owner_id === db.session); if (m && m.is_manager && !isOwn) err('بس صاحب المحل يشيل مدير'); db.shop_staff = db.shop_staff.filter(x => x.id !== id); save() },
+    // ── شفتات السواق ──
+    async shiftBoard(week) {
+      const today = bgNow().ymd, wk = wkStart(week || today), staff = isAdmin(); const d = db.drivers.find(x => x.id === db.session);
+      if (!staff && !d) err('ما يصير');
+      const nx = ymdAdd(wkStart(today), 7), op = (dd, h) => atBg(ymdAdd(nx, dd), h).toISOString();
+      return clone({ week: wk, today, now: now(), level: d && (d.level || 'bronze'), open_at: { gold: op(-3, '18:00'), silver: op(-2, '10:00'), bronze: op(-2, '16:00') },
+        slots: db.shift_slots.filter(s => s.active || staff).sort((a, b) => a.dow - b.dow || a.starts.localeCompare(b.starts)),
+        bookings: db.shift_bookings.filter(b => b.status === 'booked' && b.day >= wk && b.day < ymdAdd(wk, 7)).map(b => { const dv = db.drivers.find(x => x.id === b.driver_id) || {}; return { id: b.id, slot_id: b.slot_id, day: b.day, starts_at: b.starts_at, ends_at: b.ends_at, started_at: b.started_at, ended_at: b.ended_at, mine: b.driver_id === db.session, name: staff ? dv.full_name : null, level: staff ? (dv.level || 'bronze') : null } }),
+        mine: db.shift_bookings.filter(b => b.driver_id === db.session && b.status === 'booked' && new Date(b.ends_at) > Date.now() - 36e5).sort((a, b) => a.starts_at.localeCompare(b.starts_at)) });
+    },
+    async shiftBook(slotId, day) {
+      const d = db.drivers.find(x => x.id === db.session && x.status === 'active'); if (!d) err('بس السواق'); const s = db.shift_slots.find(x => x.id === slotId && x.active); if (!s) err('الشفت مو موجود');
+      const today = bgNow().ymd; if (day < today || day >= ymdAdd(wkStart(today), 14)) err('ما يصير هذا اليوم');
+      if (new Date(day + 'T12:00:00Z').getUTCDay() !== s.dow) err('اليوم غلط');
+      if (day >= ymdAdd(wkStart(today), 7)) { const b = await M.shiftBoard(); if (Date.now() < new Date(b.open_at[d.level || 'bronze']).getTime()) err('حجز الأسبوع الجاي بعده ما انفتح إلك') }
+      const st = atBg(day, s.starts), en = s.ends > s.starts ? atBg(day, s.ends) : atBg(ymdAdd(day, 1), s.ends); if (en <= Date.now()) err('هذا الشفت خلص');
+      if (db.shift_bookings.some(b => b.driver_id === db.session && b.day === day && b.status === 'booked')) err('عندك شفت بهذا اليوم');
+      if (db.shift_bookings.filter(b => b.slot_id === slotId && b.day === day && b.status === 'booked').length >= s.capacity) err('الشفت تعبّى');
+      const b = { id: uid(), slot_id: slotId, driver_id: db.session, day, starts_at: st.toISOString(), ends_at: en.toISOString(), status: 'booked', started_at: null, ended_at: null, created_at: now() };
+      db.shift_bookings.push(b); save(); return clone(b);
+    },
+    async shiftCancel(id, reason) { const b = db.shift_bookings.find(x => x.id === id && x.driver_id === db.session && x.status === 'booked'); if (!b) err('الحجز مو موجود'); if (b.started_at) err('بديت الشفت'); if (new Date(b.starts_at) - Date.now() < 864e5 && !reason) err('باقي أقل من يوم — لازم سبب'); b.status = 'cancelled'; b.cancel_reason = reason || null; save() },
+    async shiftStart(id, lat, lng) { const b = db.shift_bookings.find(x => x.id === id && x.driver_id === db.session && x.status === 'booked'); if (!b) err('الحجز مو موجود'); if (Date.now() < new Date(b.starts_at) - 15 * 6e4) err('بعد ما وصل وقت الشفت'); b.started_at = now(); const d = db.drivers.find(x => x.id === db.session); d.online = true; save(); return clone(b) },
+    async shiftEnd(id) { const b = db.shift_bookings.find(x => x.id === id && x.driver_id === db.session); if (!b || !b.started_at) err('ما يصير'); b.ended_at = now(); save(); return clone(b) },
+    async shiftPoints() { const mine = db.shift_bookings.filter(b => b.driver_id === db.session); const late = mine.filter(b => b.started_at && new Date(b.started_at) - new Date(b.starts_at) > 20 * 6e4).length; return { points: 100 - late * 5, late, early: 0, noshow: 0, done: mine.filter(b => b.ended_at).length } },
+    async slotSave(d) { if (!isAdmin()) err('للإدارة بس'); let s = d.id && db.shift_slots.find(x => x.id === d.id); if (!s) { s = { id: uid() }; db.shift_slots.push(s) } Object.assign(s, { dow: d.dow, starts: d.starts, ends: d.ends, capacity: d.capacity, active: d.active !== false }); save(); return clone(s) },
+    async slotDelete(id) { db.shift_slots = db.shift_slots.filter(x => x.id !== id); save() },
+    // ── الإشعارات (بالتجربة ما تشتغل) ──
+    async pushStatus() { if (!isOwner()) err('للمؤسس بس'); return { key: !!db.fcmKey, tokens: 0, last: null } },
+    async pushTest() { },
+    async uploadFcmKey() { db.fcmKey = true; save() },
     watch(table, filter, cb) { const s = { table, filter, cb }; subs.push(s); return () => { const i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1) } },
     // للتجربة: ترجيع كلشي من الأول
     reset() { db = seed(); save() }

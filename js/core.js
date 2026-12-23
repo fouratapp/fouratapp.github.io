@@ -123,7 +123,7 @@
     },
     async promos() { return q(sb.from('promos').select('*, shops(name,logo_url,type)').eq('active', true).order('featured', { ascending: false }).order('sort')) },
     async quote(shopId, items, lat, lng) { return q(sb.rpc('quote_order', { p_shop: shopId, p_items: items, p_lat: lat, p_lng: lng })) },
-    async placeOrder(shopId, items, addr, note) { return q(sb.rpc('place_order', { p_shop: shopId, p_items: items, p_address: addr, p_note: note || null })) },
+    async placeOrder(shopId, items, addr, note, when) { return q(sb.rpc('place_order', { p_shop: shopId, p_items: items, p_address: addr, p_note: note || null, p_when: when || null })) },
     async myOrders() { const u = await Real.session(); return q(sb.from('orders').select('*, shops(name,logo_url), order_items(*)').eq('customer_id', u.id).order('created_at', { ascending: false }).limit(60)) },
     async orderById(id) { return q(sb.from('orders').select('*, shops(name,logo_url,phone,lat,lng), order_items(*), order_asks(*)').eq('id', id).maybeSingle()) },
     async cancelOrder(id) { return q(sb.rpc('customer_cancel', { p_order: id })) },
@@ -207,6 +207,29 @@
     async supportThread(uid) { return q(sb.from('support_msgs').select('*').eq('user_id', uid).order('created_at').limit(300)) },
     async supportSend(body, role, uid) { return q(sb.rpc('support_send', { p_body: body, p_role: role || 'customer', p_user: uid || null })) },
     async supportRead(uid) { return q(sb.rpc('support_read', { p_user: uid || null })) },
+    // ── موظفين المحل ──
+    async myShops() { return q(sb.rpc('my_shops')) },
+    async shopById(id) { return q(sb.from('shops').select('*').eq('id', id).maybeSingle()) },
+    async staffList(shop) { return q(sb.rpc('shop_staff_list', { p_shop: shop })) },
+    async staffSet(shop, phone, p) { return q(sb.rpc('shop_staff_set', { p_shop: shop, p_phone: phone, p })) },
+    async staffRemove(shop, id) { return q(sb.rpc('shop_staff_remove', { p_shop: shop, p_id: id })) },
+    // ── شفتات السواق ──
+    async shiftBoard(week) { return q(sb.rpc('shift_board', { p_week: week || null })) },
+    async shiftBook(slot, day) { return q(sb.rpc('driver_shift_book', { p_slot: slot, p_day: day })) },
+    async shiftCancel(id, reason) { return q(sb.rpc('driver_shift_cancel', { p_id: id, p_reason: reason || null })) },
+    async shiftStart(id, lat, lng) { return q(sb.rpc('driver_shift_start', { p_id: id, p_lat: lat, p_lng: lng })) },
+    async shiftEnd(id) { return q(sb.rpc('driver_shift_end', { p_id: id })) },
+    async shiftPoints(driver) { return q(sb.rpc('shift_points', driver ? { p_driver: driver } : {})) },
+    async slotSave(s) { return q(sb.rpc('shift_slot_save', { p_id: s.id || null, p_dow: s.dow, p_starts: s.starts, p_ends: s.ends, p_capacity: s.capacity, p_active: s.active !== false })) },
+    async slotDelete(id) { return q(sb.rpc('shift_slot_delete', { p_id: id })) },
+    // ── الإشعارات ──
+    async pushStatus() { return q(sb.rpc('push_status')) },
+    async pushTest() { return q(sb.rpc('push_test')) },
+    async uploadFcmKey(text) {
+      const name = 'fcm-' + Date.now() + '.json';
+      const { error } = await sb.storage.from('secrets').upload(name, new Blob([text], { type: 'application/json' }), { contentType: 'application/json', upsert: false });
+      if (error) throw error; return name;
+    },
     async signed(path) { if (!path) return ''; if (/^https?:/.test(path)) return path; const b = path.split(':')[0], p = path.slice(b.length + 1); const r = await sb.storage.from(b).createSignedUrl(p, 3600); return r.data ? r.data.signedUrl : '' },
     async upload(bucket, blob) {
       const u = await Real.session();
@@ -393,7 +416,7 @@
   const NAVS = {
     customer: [['/home', 'home', 'الرئيسية'], ['/offers', 'tag', 'العروض'], ['/cart', 'cart', 'السلة'], ['/orders', 'receipt', 'الطلبات'], ['/account', 'user', 'حسابي']],
     shop: [['/s/orders', 'receipt', 'الطلبات'], ['/s/menu', 'menu', 'المنيو'], ['/s/money', 'wallet', 'الحساب'], ['/s/settings', 'gear', 'الإعدادات']],
-    driver: [['/d/home', 'scooter', 'الطلبات'], ['/d/money', 'wallet', 'أرباحي'], ['/d/account', 'user', 'حسابي']],
+    driver: [['/d/home', 'scooter', 'الطلبات'], ['/d/shifts', 'clock', 'الشفتات'], ['/d/money', 'wallet', 'أرباحي'], ['/d/account', 'user', 'حسابي']],
     admin: [['/a/home', 'home', 'الرئيسية'], ['/a/orders', 'receipt', 'الطلبات'], ['/a/drivers', 'moto', 'السواق'], ['/a/people', 'people', 'الناس'], ['/a/money', 'wallet', 'الفلوس'], ['/a/settings', 'gear', 'المزيد']]
   };
   // الفريق: المؤسس كل شي، والموظف بس صلاحياته
@@ -407,6 +430,7 @@
     const role = (key || '').split(':')[0] || S.role;
     let items = NAVS[role] || NAVS.customer; const cur = (location.hash || '').slice(1);
     if (role === 'admin') items = items.filter(([p]) => canPath(p));
+    if (role === 'shop' && S.shopPerm) { const SN = { '/s/orders': 'orders', '/s/menu': 'menu', '/s/money': 'money' }; items = items.filter(([p]) => !SN[p] || S.shopPerm[SN[p]]) }
     const badge = { '/cart': cartCount(), '/a/settings': S.supUnread || 0 };
     return '<nav class="nav" aria-label="القائمة">' + items.map(([p, ic, t]) => {
       const on = cur === p || cur.startsWith(p + '/');
@@ -417,7 +441,7 @@
   function home() {
     if (!S.user) return '/login';
     if (S.role === 'admin') return '/a/home';
-    if (S.role === 'shop') return '/s/orders';
+    if (S.role === 'shop') return window.App && App.shopFirst ? App.shopFirst() : '/s/orders';
     if (S.role === 'driver') return '/d/home';
     return '/home';
   }
