@@ -8,7 +8,7 @@
   function seed() {
     const P = (id, phone, name, admin) => ({ id, phone, name, is_admin: !!admin, blocked: false, created_at: now() });
     const db = {
-      settings: { commission_rate: 0.05, service_fee: 250, delivery_base: 1000, delivery_step_m: 500, delivery_step_fee: 250, delivery_max: 3000, dispatch_queue: true, city_center: { lat: CENTER[0], lng: CENTER[1] }, city_radius_m: 3000, ordering_open: true, stamp_on: true, stamp_every: 5, stamp_shop_pct: 0 },
+      settings: { commission_rate: 0.05, service_fee: 250, delivery_base: 1000, delivery_step_m: 500, delivery_step_fee: 250, delivery_max: 3000, dispatch_queue: true, city_center: { lat: CENTER[0], lng: CENTER[1] }, city_radius_m: 3000, ordering_open: true },
       profiles: [P('u-admin', '9647700000001', 'عبد', true), P('u-cust', '9647700000002', 'أحمد'), P('u-shop', '9647700000003', 'أبو علي'),
         P('u-drv', '9647700000004', 'علي'), P('u-shop2', '9647700000005', 'أم سارة'), P('u-drv2', '9647700000006', 'عمر')],
       addresses: [{ id: 'a1', user_id: 'u-cust', label: 'البيت', lat: 34.3701, lng: 41.9805, landmark: 'يم المدرسة، باب أخضر', is_default: true, created_at: now() }],
@@ -85,17 +85,6 @@
     if (cpAmounts(c, sub, f).off <= 0) return c.kind === 'free' ? 'التوصيل أصلاً بلا أجرة' : 'الطلب صغير على هذا الخصم';
     return null;
   }
-  // كارت الختم (نفس السيرفر)
-  const stEvery = () => db.settings.stamp_on === false ? 0 : Math.max(0, Math.min(50, Number(db.settings.stamp_every == null ? 5 : db.settings.stamp_every)));
-  const stCount = (uid, shop) => {
-    const last = db.orders.filter(o => o.customer_id === uid && o.shop_id === shop && o.stamp_off > 0 && !['rejected', 'cancelled'].includes(o.status)).reduce((a, o) => Math.max(a, new Date(o.created_at).getTime()), -Infinity);
-    return db.orders.filter(o => o.customer_id === uid && o.shop_id === shop && o.status === 'delivered' && !(o.stamp_off > 0) && new Date(o.delivered_at || o.created_at).getTime() > last).length;
-  };
-  const stAmounts = (uid, shop, f) => {
-    const ev = stEvery(); if (!uid || !ev || !(f > 0) || stCount(uid, shop) < ev) return { off: 0, shop_part: 0 };
-    const pct = Math.min(100, Math.max(0, Number(db.settings.stamp_shop_pct || 0)));
-    return { off: f, shop_part: pct >= 100 ? f : Math.round(f * pct / 100 / 250) * 250 };
-  };
   function cpPick(code, shopId, uid, sub, f) {
     code = String(code || '').trim().toUpperCase();
     if (code) { const c = db.coupons.find(x => x.code && x.code.toUpperCase() === code); const e = cpErr(c, shopId, uid, sub, f); if (e) return { err: e, off: 0, shop_part: 0 }; return Object.assign({ c }, cpAmounts(c, sub, f)) }
@@ -162,7 +151,7 @@
     const its = db.order_items.filter(i => i.order_id === o.id && !i.removed);
     o.items_total = its.reduce((a, i) => a + i.price * i.qty, 0);
     const c = o.coupon_id && db.coupons.find(x => x.id === o.coupon_id);
-    if (c) { const a = cpAmounts(c, o.items_total, o.delivery_fee - (o.stamp_off || 0)); o.discount = a.off + (o.stamp_off || 0); o.disc_shop = a.shop_part + (o.stamp_shop || 0) }
+    if (c) { const a = cpAmounts(c, o.items_total, o.delivery_fee); o.discount = a.off; o.disc_shop = a.shop_part }
     o.commission = Math.round((o.items_total - (o.disc_shop || 0)) * db.settings.commission_rate);
     money(o); sync(o); touch(o);
   }
@@ -235,15 +224,8 @@
     async promos() { return db.promos.filter(p => p.active).map(p => Object.assign(clone(p), { shops: clone(db.shops.find(s => s.id === p.shop_id)) })) },
     async quote(shopId, items, lat, lng, code) {
       const sub = items.reduce((a, it) => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); return a + (p ? unitOf(p, it.opts).unit * it.qty : 0) }, 0);
-      const f = fee(lat, lng), ev = stEvery(), sa = db.session ? stAmounts(db.session, shopId, f) : { off: 0 }, cp = db.session ? cpPick(code, shopId, db.session, sub, f - sa.off) : { off: 0 };
-      const stamp = db.session && ev ? { every: ev, n: Math.min(stCount(db.session, shopId), ev), free: sa.off > 0, off: sa.off } : null;
-      return { items_total: sub, delivery_fee: f, service_fee: db.settings.service_fee, discount: cp.off + sa.off, coupon_off: cp.off, coupon: cp.c ? { code: cp.c.code, title: cp.c.title, auto: !cp.c.code } : null, coupon_err: cp.err || null, stamp, stamp_off: sa.off, total: sub + f + db.settings.service_fee - cp.off - sa.off };
-    },
-    async myStamps(shopId) {
-      const u = me(), ev = stEvery(); if (!u || !ev) return { every: 0, shops: [] };
-      const rows = db.shops.filter(s => s.status === 'active').map(s => { const n = stCount(u.id, s.id); return { shop_id: s.id, name: s.name, logo_url: s.logo_url, type: s.type, n: Math.min(n, ev), free: n >= ev } })
-        .filter(x => shopId ? x.shop_id === shopId : x.n > 0).sort((a, b) => (b.free - a.free) || (b.n - a.n) || a.name.localeCompare(b.name));
-      return clone({ every: ev, shops: rows });
+      const f = fee(lat, lng), cp = db.session ? cpPick(code, shopId, db.session, sub, f) : { off: 0 };
+      return { items_total: sub, delivery_fee: f, service_fee: db.settings.service_fee, discount: cp.off, coupon: cp.c ? { code: cp.c.code, title: cp.c.title, auto: !cp.c.code } : null, coupon_err: cp.err || null, total: sub + f + db.settings.service_fee - cp.off };
     },
     async myCoupons(shopId) {
       const u = me(); if (!u) return []; const sh = db.shops.find(x => x.id === shopId);
@@ -277,11 +259,8 @@
       let sub = 0; items.forEach(it => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); if (!p || p.hidden || (p.review || 'ok') !== 'ok') err('أكلة مو موجودة'); if (!p.available) err('«' + p.name + '» خلصانة هسه'); const u = unitOf(p, it.opts); sub += u.unit * it.qty });
       const num = db.orders.filter(o => o.shop_id === shopId).reduce((a, o) => Math.max(a, o.number), 0) + 1;
       const o = { id: uid(), number: num, customer_id: u.id, shop_id: shopId, driver_id: null, status: 'pending', customer_name: u.name, customer_phone: u.phone, addr_lat: addr.lat, addr_lng: addr.lng, addr_label: addr.label, addr_landmark: addr.landmark, note: note || null, items_total: sub, delivery_fee: fee(addr.lat, addr.lng), service_fee: db.settings.service_fee, commission: Math.round(sub * db.settings.commission_rate), prep_minutes: null, created_at: now(), shop_cash_paid: false, commission_settled: false, service_settled: false, rating: null };
-      const sa = stAmounts(u.id, shopId, o.delivery_fee); o.stamp_off = sa.off; o.stamp_shop = sa.shop_part;
-      const cp = cpPick(code, shopId, u.id, sub, o.delivery_fee - sa.off); if (cp.err) err(cp.err);
-      if (cp.c) { o.coupon_id = cp.c.id; o.coupon_code = cp.c.code; o.coupon_title = cp.c.title; o.discount = cp.off; o.disc_shop = cp.shop_part }
-      o.discount = (o.discount || 0) + sa.off; o.disc_shop = (o.disc_shop || 0) + sa.shop_part;
-      o.commission = Math.round((sub - o.disc_shop) * db.settings.commission_rate);
+      const cp = cpPick(code, shopId, u.id, sub, o.delivery_fee); if (cp.err) err(cp.err);
+      if (cp.c) { o.coupon_id = cp.c.id; o.coupon_code = cp.c.code; o.coupon_title = cp.c.title; o.discount = cp.off; o.disc_shop = cp.shop_part; o.commission = Math.round((sub - cp.shop_part) * db.settings.commission_rate) }
       money(o); o.scheduled_for = when ? new Date(when).toISOString() : null;
       db.orders.unshift(o);
       items.forEach(it => { const p = db.products.find(p => p.id === it.product_id); const u = unitOf(p, it.opts); db.order_items.push({ id: uid(), order_id: o.id, product_id: p.id, name: p.name, price: u.unit, qty: it.qty, note: it.note || null, options: u.label }) });
@@ -673,8 +652,7 @@
     async uploadFcmKey() { db.fcmKey = true; save() },
     watch(table, filter, cb) { const s = { table, filter, cb }; subs.push(s); return () => { const i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1) } },
     // للتجربة: ترجيع كلشي من الأول
-    reset() { db = seed(); save() },
-    _db() { return db }
+    reset() { db = seed(); save() }
   };
   window.MockAPI = M;
 })();

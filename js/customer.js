@@ -128,9 +128,7 @@
     const { cats, prods } = await A.api.menu(id);
     const promos = (await A.api.promos().catch(() => [])).filter(p => p.shop_id === id);
     A.track('shop', id);
-    const [cpsAll, stAll] = await Promise.all([A.api.myCoupons(id).catch(() => []), A.api.myStamps(id).catch(() => null)]);
-    const shopCps = (cpsAll || []).sort((a, b) => (b.shop_id === id) - (a.shop_id === id)).slice(0, 4);
-    const shopStamp = stAll && stAll.every && stAll.shops && stAll.shops[0] ? Object.assign({ every: stAll.every }, stAll.shops[0]) : null;
+    const shopCps = (await A.api.myCoupons(id).catch(() => [])).sort((a, b) => (b.shop_id === id) - (a.shop_id === id)).slice(0, 4);
     const groups = cats.map(c => ({ c, items: prods.filter(p => p.category_id === c.id) })).filter(g => g.items.length);
     const loose = prods.filter(p => !p.category_id || !cats.find(c => c.id === p.category_id));
     if (loose.length) groups.push({ c: { id: 'x', name: 'ثانية' }, items: loose });
@@ -161,7 +159,6 @@
       '<span class="pill sand" style="height:36px;border-radius:12px;font-size:13px">' + I('scooter', 16) + 'التوصيل <span class="num">' + fmt(feeFor(addr && addr.lat, addr && addr.lng)) + '</span></span></div>' +
       (promos.length ? '<div class="row between mt" style="height:52px;border-radius:16px;background:#1BB5B0;padding:0 14px 0 8px"><span class="row" style="font-weight:600">' + I('tag', 20, '#0F2A44') + esc(promos[0].badge) + (promos[0].line ? ' · ' + esc(promos[0].line) : '') + '</span></div>' : '') +
       (shopCps.length ? '<div class="scroll-x" style="gap:8px;margin:10px -20px 0;padding:0 20px">' + shopCps.map(c => '<span class="row" style="flex:none;gap:8px;height:44px;padding:0 14px;border-radius:14px;background:#0F2A44;color:#fff;font-weight:600;font-size:14px">' + (c.kind === 'free' ? '🛵' : '🎟') + ' ' + esc(c.text) + (c.min_order ? ' <span class="tiny" style="color:#B9CCDB">من ' + fmt(c.min_order) + '</span>' : '') + (c.code ? ' <b class="num" dir="ltr" style="color:#1BB5B0">' + esc(c.code) + '</b>' : ' <span class="tiny" style="color:#1BB5B0">يتطبّق وحده</span>') + '</span>').join('') + '</div>' : '') +
-      (shopStamp ? A.stampCard(shopStamp) : '') +
       '</div>' +
       (groups.length ? '<div class="row" style="align-items:flex-start;margin-top:14px;gap:14px">' +
         '<div id="rail" style="position:sticky;top:8px;width:84px;flex:none;padding:8px 6px;border-radius:24px 0 0 24px;background:#0F2A44;display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 120px);overflow:auto">' +
@@ -240,12 +237,12 @@
       const sub = its.reduce((a, i) => a + i.price * i.qty, 0);
       const fee = q ? q.delivery_fee : feeFor(addr && addr.lat, addr && addr.lng);
       const svc = q ? q.service_fee : Number(S.settings.service_fee || 250);
-      const disc = q ? q.discount || 0 : 0, cpn = q && q.coupon, sOff = q ? q.stamp_off || 0 : 0, cOff = disc - sOff, stp = q && q.stamp;
+      const disc = q ? q.discount || 0 : 0, cpn = q && q.coupon;
       const total = sub + fee + svc - disc;
       const cpChips = cps.filter(c => c.code && (!cpn || cpn.code !== c.code));
       const cpBox = '<p class="lbl mt">كوبون الخصم</p>' +
-        (cpn && cpn.auto ? '<div class="row" style="gap:10px;padding:12px 14px;border-radius:18px;background:#E3F6F4;margin-bottom:8px"><span style="font-size:20px">🎉</span><span class="grow small"><b>' + esc(cpn.title) + '</b><br>وفّرت ' + money(cOff) + '</span></div>' : '') +
-        (cpn && !cpn.auto ? '<div class="card flat row" style="background:#E3F6F4"><span class="ico" style="background:#fff">' + I('tag', 20, '#0B7F7B') + '</span><span class="grow"><b class="num" dir="ltr">' + esc(cpn.code) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:600">' + esc(cpn.title) + ' — وفّرت ' + money(cOff) + '</span></span><button type="button" class="link" id="cprm" style="color:#C2410C">شيله</button></div>'
+        (cpn && cpn.auto ? '<div class="row" style="gap:10px;padding:12px 14px;border-radius:18px;background:#E3F6F4;margin-bottom:8px"><span style="font-size:20px">🎉</span><span class="grow small"><b>' + esc(cpn.title) + '</b><br>وفّرت ' + money(disc) + '</span></div>' : '') +
+        (cpn && !cpn.auto ? '<div class="card flat row" style="background:#E3F6F4"><span class="ico" style="background:#fff">' + I('tag', 20, '#0B7F7B') + '</span><span class="grow"><b class="num" dir="ltr">' + esc(cpn.code) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:600">' + esc(cpn.title) + ' — وفّرت ' + money(disc) + '</span></span><button type="button" class="link" id="cprm" style="color:#C2410C">شيله</button></div>'
           : '<div class="row" style="gap:8px"><label class="field grow" style="height:52px">' + I('tag', 20, '#4A5F74') + '<input id="cpi" placeholder="اكتب الكود" maxlength="16" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"></label><button type="button" class="btn sm" id="cpa" style="width:auto;height:52px;padding:0 20px">طبّق</button></div>' +
             (cpMsg ? '<p class="small" style="color:#C2410C;margin:6px 2px 0;font-weight:600">' + esc(cpMsg) + '</p>' : '') +
             (cpChips.length ? '<div class="scroll-x" style="gap:8px;margin:8px -20px 0;padding:0 20px 2px">' + cpChips.map(c => '<button type="button" class="chip" data-cp="' + esc(c.code) + '" style="flex:none">' + I('tag', 14, '#0B7F7B') + ' <b class="num" dir="ltr">' + esc(c.code) + '</b> · ' + esc(c.text) + (c.min_order ? ' <span class="tiny muted">(من ' + fmt(c.min_order) + ')</span>' : '') + '</button>').join('') + '</div>' : ''));
@@ -260,10 +257,8 @@
         '<div class="pad mt"><p class="lbl">التوصيل إلى</p><button id="adr" class="card row" style="width:100%;border:0;text-align:right"><span class="ico">' + I('pin', 20, '#0B7F7B') + '</span><span class="grow"><b>' + esc(addr ? addr.label : 'حدّد مكانك') + '</b><br><span class="small muted">' + esc(addr && addr.landmark || 'اضغط حتى تغيّر') + '</span></span><span class="small" style="color:#0B7F7B;font-weight:600">غيّر</span></button>' +
         '<p class="lbl mt">ملاحظة للمحل</p><textarea class="area" id="nt" placeholder="مثلاً: بلا بصل، زيد صلصة" maxlength="200">' + esc(note) + '</textarea>' +
         '<p class="lbl mt">الدفع</p><div class="card flat row"><span class="ico" style="background:#fff">' + I('wallet', 20, '#0B7F7B') + '</span><span class="grow"><b>كاش</b><br><span class="small muted">تدفع للسائق من يوصلك</span></span>' + I('check', 20, '#0B7F7B', 2.6) + '</div>' + cpBox +
-        (stp && stp.free ? '<div class="row mt" style="gap:10px;padding:12px 14px;border-radius:18px;background:#0F2A44;color:#fff"><span style="font-size:22px">🎟</span><span class="grow small"><b style="color:#1BB5B0">كارت الختم مكتمل!</b><br>هذا الطلب توصيله ببلاش — وفّرت ' + money(sOff) + '</span></div>'
-          : stp && stp.every ? '<p class="tiny muted" style="margin:10px 2px 0">🎟 كارت الختم: <span class="num">' + stp.n + '</span>/<span class="num">' + stp.every + '</span> — ' + A.stampLeftText(stp.every, stp.n, false) + '</p>' : '') +
-        '<div class="card mt col" style="gap:8px"><div class="row between"><span class="muted">الأكل</span><b>' + money(sub) + '</b></div><div class="row between"><span class="muted">التوصيل' + (sOff ? ' <span class="tiny" style="color:#0B7F7B;font-weight:700">🎟 كارت الختم</span>' : '') + '</span>' + (sOff ? '<b><s class="muted num" style="font-weight:500">' + fmt(fee) + '</s> <span style="color:#0B7F7B">ببلاش</span></b>' : '<b>' + money(fee) + '</b>') + '</div><div class="row between"><span class="muted">رسوم الخدمة</span><b>' + money(svc) + '</b></div>' +
-        (cOff ? '<div class="row between" style="color:#0B7F7B"><span style="font-weight:600">' + (cpn && cpn.auto ? esc(cpn.title) : 'خصم الكوبون') + '</span><b>−' + money(cOff) + '</b></div>' : '') +
+        '<div class="card mt col" style="gap:8px"><div class="row between"><span class="muted">الأكل</span><b>' + money(sub) + '</b></div><div class="row between"><span class="muted">التوصيل</span><b>' + money(fee) + '</b></div><div class="row between"><span class="muted">رسوم الخدمة</span><b>' + money(svc) + '</b></div>' +
+        (disc ? '<div class="row between" style="color:#0B7F7B"><span style="font-weight:600">' + (cpn && cpn.auto ? esc(cpn.title) : 'خصم الكوبون') + '</span><b>−' + money(disc) + '</b></div>' : '') +
         '<div style="height:1px;background:var(--line)"></div><div class="row between"><b>المجموع</b><b class="t" style="font-size:22px">' + money(total) + '</b></div></div>' +
         (shop && shop.is_open ? '<p class="lbl mt">شوكت يوصلك؟</p><button id="wh" class="card row" style="width:100%;border:0;text-align:right;' + (!when && !openNow ? 'box-shadow:inset 0 0 0 2px #E08A2E' : '') + '"><span class="ico" style="' + (when ? 'background:#FBF3D9' : '') + '">' + (when ? '<span style="font-size:20px">📅</span>' : I('scooter', 20, '#0B7F7B')) + '</span><span class="grow"><b>' + (when ? esc(A.whenText(when)) : openNow ? 'هسه، بأسرع وقت' : 'المحل مسدود هسه') + '</b><br><span class="small muted">' + (when ? 'طلب محجوز — المحل يجهزه على الوقت' : openNow ? 'تگدر تحجز لوقت ثاني' : 'دوس واختار وقت يكون مفتوح') + '</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : '') +
         (shop && !shop.is_open ? '<p class="pill orange mt" style="height:auto;padding:10px 14px;font-size:14px">المحل مسدود هسه، ما يگدر ياخذ طلبات</p>' : '') +
@@ -302,10 +297,9 @@
     A.view('<div class="spin"></div>', false);
     let o = await A.api.orderById(id);
     if (!o) { A.toast('الطلب مو موجود', true); return A.go('/orders', true) }
-    let ct = null, stc = null;
+    let ct = null;
     const draw = async () => {
       if (o.driver_id && (!ct || !ct.driver_name)) { try { ct = await A.api.contacts(o.id) } catch (e) { } }
-      if (o.status === 'delivered' && !stc && stc !== false) { try { const r = await A.api.myStamps(o.shop_id); stc = r && r.every && r.shops && r.shops[0] ? Object.assign({ every: r.every }, r.shops[0]) : false } catch (e) { stc = false } }
       const idx = ORDER.indexOf(o.status), dead = o.status === 'rejected' || o.status === 'cancelled';
       const t0 = new Date(o.accepted_at || o.created_at).getTime();
       const eta = o.status === 'picked' ? new Date(o.picked_at).getTime() + 8 * 6e4 : t0 + ((o.prep_minutes || 15) + 8) * 6e4;
@@ -349,7 +343,6 @@
         '<h1 class="t t2">' + esc(head[0]) + '</h1>' + (head[1] ? '<p class="muted" style="margin:4px 0 0">' + esc(head[1]) + '</p>' : '') + '</div>' +
         '<div class="pad" style="margin-top:-20px;position:relative">' + (A.push.ok() && !A.push.on() && !dead && o.status !== 'delivered' ? A.push.card('pe', 'حتى نخبرك من يقبل المحل ويطلع السائق') : '') + askCards +
         (tl ? '<div class="card col' + (askCards ? ' mt' : '') + '" style="gap:4px">' + tl + '</div>' : '') +
-        (o.stamp_off && !dead && o.status !== 'delivered' ? '<div class="row mt" style="gap:10px;padding:12px 14px;border-radius:18px;background:#E3F6F4"><span style="font-size:20px">🎟</span><span class="grow small"><b>كارت الختم</b> — توصيل هذا الطلب ببلاش</span></div>' : '') +
         (ct && ct.driver_name && !dead && o.status !== 'delivered' ? '<div class="card row mt"><span class="ico" style="width:52px;height:52px;border-radius:50%;background:#0F2A44">' + I(ct.driver_vehicle === 'car' ? 'car' : 'moto', 26, '#1BB5B0') + '</span><span class="grow"><b>' + esc(ct.driver_name) + '</b><br><span class="small muted">سائقك · ' + (ct.driver_vehicle === 'car' ? 'سيارة' : 'ماطور') + '</span>' + (ct.driver_box_ok ? '<br><span class="tiny" style="color:#0B7F7B;font-weight:700">🧼 صندوقه مفحوص اليوم</span>' : '') + '</span>' +
           (ct.driver_phone ? '<a class="icon-btn" style="background:#0B7F7B" href="tel:' + esc(A.showPhone(ct.driver_phone)) + '" aria-label="اتصل">' + I('phone', 22, '#fff') + '</a>' : '') + '</div>' : '') +
         '<div class="row mt" style="gap:10px"><button class="btn ghost" id="det">' + I('receipt', 20) + 'تفاصيل الطلب</button>' + (o.driver_id && o.status === 'picked' ? '<button class="btn ghost" id="mp">' + I('map', 20) + 'الخريطة</button>' : '') + '</div>' +
@@ -357,7 +350,6 @@
         (o.status === 'pending' ? '<button class="btn red mt" id="cn">ألغِ الطلب</button>' : '') +
         (o.status === 'delivered' && !o.rating ? '<div class="card mt" style="text-align:center"><b>شلون كان الأكل؟</b><div class="row" style="justify-content:center;gap:6px;margin-top:10px" dir="ltr">' + [1, 2, 3, 4, 5].map(n => '<button data-r="' + n + '" aria-label="' + n + ' نجوم" style="border:0;background:none;padding:4px">' + I('star', 34, '#C9A227', 1.8) + '</button>').join('') + '</div></div>' : '') +
         (o.status === 'delivered' && o.driver_id && !o.driver_rating ? '<div class="card mt" style="text-align:center"><b>شلون كان السائق' + (ct && ct.driver_name ? ' ' + esc(ct.driver_name.split(' ')[0]) : '') + '؟</b><div class="row" style="justify-content:center;gap:6px;margin-top:10px" dir="ltr">' + [1, 2, 3, 4, 5].map(n => '<button data-dr="' + n + '" aria-label="' + n + ' نجوم" style="border:0;background:none;padding:4px">' + I('star', 34, '#1BB5B0', 1.8) + '</button>').join('') + '</div></div>' : '') +
-        (o.status === 'delivered' && stc ? A.stampCard(stc, 'ختمنا كارتك' + (o.shops && o.shops.name ? ' بـ' + o.shops.name : '')) : '') +
         (o.status === 'delivered' ? '<a href="#/shop/' + o.shop_id + '" class="btn line mt" style="text-decoration:none">اطلب مرة ثانية</a>' : '') +
         '</div></div>';
       const root = A.$('#app');
@@ -365,7 +357,7 @@
       A.push.bind(root, 'pe', 'customer');
       A.$('#det', root).onclick = () => A.sheet('<h2 class="t t2">طلب رقم <span class="num">' + o.number + '</span></h2><div class="col mt" style="gap:8px">' + (o.order_items || []).map(i => '<div class="row between" style="' + (i.removed ? 'opacity:.5' : '') + '"><span>' + (i.checked && !i.removed ? I('check', 16, '#0B7F7B', 3) + ' ' : '') + '<span class="num">' + i.qty + '×</span> <span style="' + (i.removed ? 'text-decoration:line-through' : '') + '">' + A.itemName(i) + '</span>' + (i.removed ? ' <span class="tiny" style="color:#C2410C">انشالت</span>' : i.added_by ? ' <span class="tiny" style="color:#0B7F7B">انضافت</span>' : '') + '</span><b>' + (i.removed ? '' : money(i.price * i.qty)) + '</b></div>').join('') +
         '<div class="row between"><span class="muted">الأكل</span><b>' + money(o.items_total) + '</b></div>' +
-        '<div style="height:1px;background:var(--line)"></div><div class="row between"><span class="muted">التوصيل' + (o.stamp_off ? ' <span class="tiny" style="color:#0B7F7B;font-weight:700">🎟 كارت الختم</span>' : '') + '</span>' + (o.stamp_off ? '<b><s class="muted num" style="font-weight:500">' + fmt(o.delivery_fee) + '</s> <span style="color:#0B7F7B">ببلاش</span></b>' : '<b>' + money(o.delivery_fee) + '</b>') + '</div><div class="row between"><span class="muted">رسوم الخدمة</span><b>' + money(o.service_fee) + '</b></div>' + (o.discount - (o.stamp_off || 0) > 0 ? '<div class="row between" style="color:#0B7F7B"><span style="font-weight:600">' + esc(o.coupon_title || 'خصم') + (o.coupon_code ? ' <span class="num" dir="ltr">(' + esc(o.coupon_code) + ')</span>' : '') + '</span><b>−' + money(o.discount - (o.stamp_off || 0)) + '</b></div>' : '') + '<div class="row between"><b>المجموع (كاش)</b><b class="t t3">' + money(o.total) + '</b></div>' + (o.note ? '<p class="small muted">ملاحظتك: ' + esc(o.note) + '</p>' : '') + '</div>');
+        '<div style="height:1px;background:var(--line)"></div><div class="row between"><span class="muted">التوصيل</span><b>' + money(o.delivery_fee) + '</b></div><div class="row between"><span class="muted">رسوم الخدمة</span><b>' + money(o.service_fee) + '</b></div>' + (o.discount ? '<div class="row between" style="color:#0B7F7B"><span style="font-weight:600">' + esc(o.coupon_title || 'خصم') + (o.coupon_code ? ' <span class="num" dir="ltr">(' + esc(o.coupon_code) + ')</span>' : '') + '</span><b>−' + money(o.discount) + '</b></div>' : '') + '<div class="row between"><b>المجموع (كاش)</b><b class="t t3">' + money(o.total) + '</b></div>' + (o.note ? '<p class="small muted">ملاحظتك: ' + esc(o.note) + '</p>' : '') + '</div>');
       const mp = A.$('#mp', root); if (mp) mp.onclick = () => showMap(o, ct);
       const cn = A.$('#cn', root); if (cn) cn.onclick = async () => { if (await A.ask('تلغي الطلب؟', 'ما راح تدفع شي', 'إي، ألغيه', true)) { try { o = Object.assign(o, await A.api.cancelOrder(o.id)); draw() } catch (e) { A.fail(e) } } };
       const ans = async (id, choice, reply, msg) => { try { await A.api.askAnswer(id, choice, reply); if (msg) A.toast(msg); o = (await A.api.orderById(o.id)) || o; draw() } catch (e) { A.fail(e); o = (await A.api.orderById(o.id).catch(() => null)) || o; draw() } };
@@ -436,7 +428,7 @@
   // ───────── العروض ─────────
   A.route('/offers', async () => {
     const el = A.view('<div class="spin"></div>', 'customer');
-    const [promos, cps, sts] = await Promise.all([A.api.promos(), A.api.myCoupons().catch(() => []), A.api.myStamps().catch(() => null)]);
+    const [promos, cps] = await Promise.all([A.api.promos(), A.api.myCoupons().catch(() => [])]);
     let cat = 'all';
     const tileBg = ['#F6EEDF', '#E3F6F4', '#0F2A44', '#1BB5B0'];
     const ticket = c => '<div class="row" style="align-items:stretch;border-radius:22px;background:#fff;box-shadow:var(--shadow);overflow:hidden">' +
@@ -455,7 +447,6 @@
           '<span class="pill" style="position:absolute;top:18px;right:20px;background:rgba(255,255,255,.14);color:#fff">عرض الأسبوع</span><span class="t" style="position:absolute;top:54px;right:20px;font-size:24px">' + esc(feat.shops && feat.shops.name || '') + '</span>' +
           '<span class="small" style="position:absolute;top:88px;right:20px;color:#B9CCDB">' + esc(feat.line || '') + '</span><span class="pill" style="position:absolute;bottom:16px;right:20px;background:#fff;color:#0F2A44;height:32px">اطلب هسه</span></a>' : '<div style="height:20px"></div>') +
         (cps.length ? '<div class="pad mt"><h2 class="t t3">كوبونات الخصم</h2><p class="small muted" style="margin:0">دوس «استعمله» وينحط بالسلة وحده</p><div class="col mt" style="gap:10px">' + cps.map(ticket).join('') + '</div></div>' : '') +
-        A.stampsSection(sts) +
         '<div class="scroll-x mt">' + CATS.map(([k, t]) => '<button class="chip' + (cat === k ? ' on' : '') + '" data-c="' + k + '">' + t + '</button>').join('') + '</div>' +
         '<div class="pad mt" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' + (rows.length ? rows.map((p, i) => {
           const bg = tileBg[i % 4], dark = bg === '#0F2A44';
