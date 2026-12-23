@@ -92,6 +92,13 @@
     db.coupons.filter(c => !c.code && c.active).forEach(c => { if (!cpErr(c, shopId, uid, sub, f)) { const a = cpAmounts(c, sub, f); if (a.off > best.off) best = Object.assign({ c }, a) } });
     return best;
   }
+  db.errands = db.errands || [{ id: 'er1', no: 1, kind: 'buy', customer_id: 'u-x', customer_name: 'نور', customer_phone: '9647700000010', driver_id: null, status: 'pending', items: [{ t: 'خبز صمون ×10' }, { t: 'لبن كبير' }, { t: 'طبقة بيض' }], details: 'إذا ماكو لبن كبير جيب صغيرين', from_label: 'أي ماركت قريب', addr_lat: 34.3712, addr_lng: 41.9871, addr_label: 'البيت', addr_landmark: 'قرب الجامع', payer: 'me', budget: 8000, bill: null, delivery_fee: 1000, service_fee: 250, total: 1250, created_at: now(), service_settled: false }];
+  db.errNo = db.errNo || 1;
+  const erTot = e => { e.total = (e.bill || 0) + e.delivery_fee + e.service_fee; return e };
+  const erMine = id => { const e = db.errands.find(x => x.id === id); if (!e) err('الطلب مو موجود'); return e };
+  const erBusy = () => db.orders.some(o => o.driver_id === db.session && ['accepted', 'ready', 'picked'].includes(o.status)) || db.errands.some(e => e.driver_id === db.session && ['accepted', 'picked'].includes(e.status));
+  const erDrv = id => { const e = erMine(id); if (e.driver_id !== db.session) err('هذا مو مشوارك'); return e };
+  const erEmit = e => { save(); emit('errands', e, 'UPDATE'); return clone(e) };
   const money = o => { o.discount = o.discount || 0; o.disc_shop = o.disc_shop || 0; o.total = o.items_total + o.delivery_fee + o.service_fee - o.discount; o.shop_cash = o.items_total - o.disc_shop; o.app_cash = o.service_fee - o.discount + o.disc_shop; return o };
   const audit = (shop, kind, summary) => { const u = me(); if (!u) return; const role = u.is_admin ? 'الإدارة' : shop && db.shops.find(x => x.id === shop && x.owner_id === u.id) ? 'صاحب المحل' : shop && db.shop_staff && db.shop_staff.find(x => x.shop_id === shop && x.user_id === u.id) ? 'موظف المحل' : '';
     db.audit.unshift({ id: ++db.auditNo, at: now(), actor_name: u.name || u.phone, actor_role: role, shop_id: shop || null, kind, summary }); db.audit = db.audit.slice(0, 500) };
@@ -334,7 +341,7 @@
     async offers() { return activeDriver() ? clone(db.offers.filter(f => { const h = holder(f); return !h || h === db.session })) : [] },
     async claim(id) {
       await wait(300); if (!activeDriver()) err('حسابك مو مفعّل');
-      if (db.orders.some(o => o.driver_id === db.session && ['accepted', 'ready', 'picked'].includes(o.status))) err('كمّل مشوارك أول');
+      if (erBusy()) err('كمّل مشوارك أول');
       const f = db.offers.find(f => f.order_id === id), h = f && holder(f); if (h && h !== db.session) err('هذا الطلب بدور سائق ثاني هسه');
       const o = db.orders.find(o => o.id === id && !o.driver_id && ['accepted', 'ready'].includes(o.status)); if (!o) err('سائق ثاني أخذه');
       return upd(o, { driver_id: db.session, assigned_at: now() });
@@ -362,7 +369,7 @@
     async setShop(id, status, sort) { if (!isAdmin()) err('للإدارة بس'); const s = db.shops.find(s => s.id === id); s.status = status; if (sort != null) s.sort = sort; if (status !== 'active') s.is_open = false; save(); return clone(s) },
     async setDriver(id, status, deposit) { if (!isAdmin()) err('للإدارة بس'); const d = db.drivers.find(d => d.id === id); d.status = status; if (deposit != null) d.deposit_paid = deposit; if (status !== 'active') d.online = false; save(); return clone(d) },
     async settleShop(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.shop_id === id && o.status === 'delivered' && !o.commission_settled) { o.commission_settled = true; n++; a += o.commission } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'shop', party_id: id, party_name: (db.shops.find(s => s.id === id) || {}).name, kind: 'commission', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
-    async settleDriver(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.driver_id === id && o.status === 'delivered' && !o.service_settled) { o.service_settled = true; n++; a += (o.app_cash ?? o.service_fee) } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'driver', party_id: id, party_name: (db.drivers.find(d => d.id === id) || {}).full_name, kind: 'service', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
+    async settleDriver(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.driver_id === id && o.status === 'delivered' && !o.service_settled) { o.service_settled = true; n++; a += (o.app_cash ?? o.service_fee) } }); db.errands.forEach(e => { if (e.driver_id === id && e.status === 'delivered' && !e.service_settled) { e.service_settled = true; n++; a += e.service_fee } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'driver', party_id: id, party_name: (db.drivers.find(d => d.id === id) || {}).full_name, kind: 'service', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
     // ── الإدارة مثل واصل ──
     async driverBoard() {
       if (!can('drivers') && !can('orders')) err('للإدارة بس');
@@ -401,9 +408,9 @@
       const grp = (f, key, amt, info) => { const g = {}; del.filter(f).forEach(o => { const k = o[key]; g[k] = g[k] || Object.assign({ id: k, amount: 0, n: 0, oldest: o.delivered_at }, info(k)); g[k].amount += o[amt]; g[k].n++; if (o.delivered_at < g[k].oldest) g[k].oldest = o.delivered_at }); return Object.values(g).sort((a, b) => String(a.oldest).localeCompare(String(b.oldest))) };
       const pm = db.payments.filter(x => new Date(x.created_at) >= m0), em = del.filter(o => new Date(o.delivered_at) >= m0);
       return { shops: grp(o => !o.commission_settled && o.commission > 0, 'shop_id', 'commission', k => { const s = db.shops.find(x => x.id === k) || {}; return { name: s.name, phone: s.phone } }),
-        drivers: grp(o => !o.service_settled && o.driver_id && (o.app_cash ?? o.service_fee) !== 0, 'driver_id', 'app_cash', k => ({ name: (db.drivers.find(x => x.id === k) || {}).full_name, phone: (db.profiles.find(x => x.id === k) || {}).phone })),
+        drivers: (g => { db.errands.filter(e => e.status === 'delivered' && !e.service_settled && e.driver_id).forEach(e => { let x = g.find(y => y.id === e.driver_id); if (!x) { x = { id: e.driver_id, amount: 0, n: 0, oldest: e.delivered_at, name: (db.drivers.find(d => d.id === e.driver_id) || {}).full_name, phone: (db.profiles.find(d => d.id === e.driver_id) || {}).phone }; g.push(x) } x.amount += e.service_fee; x.n++ }); return g })(grp(o => !o.service_settled && o.driver_id && (o.app_cash ?? o.service_fee) !== 0, 'driver_id', 'app_cash', k => ({ name: (db.drivers.find(x => x.id === k) || {}).full_name, phone: (db.profiles.find(x => x.id === k) || {}).phone }))),
         paid_month: { commission: pm.filter(x => x.kind === 'commission').reduce((a, x) => a + x.amount, 0), service: pm.filter(x => x.kind === 'service').reduce((a, x) => a + x.amount, 0) },
-        earned_month: { commission: em.reduce((a, o) => a + o.commission, 0), service: em.reduce((a, o) => a + o.service_fee, 0), orders: em.length, discount_app: em.reduce((a, o) => a + (o.discount || 0) - (o.disc_shop || 0), 0) } };
+        earned_month: { commission: em.reduce((a, o) => a + o.commission, 0), service: em.reduce((a, o) => a + o.service_fee, 0), orders: em.length, discount_app: em.reduce((a, o) => a + (o.discount || 0) - (o.disc_shop || 0), 0), errands: db.errands.filter(e => e.status === 'delivered' && new Date(e.delivered_at) >= m0).length, errand_service: db.errands.filter(e => e.status === 'delivered' && new Date(e.delivered_at) >= m0).reduce((a, e) => a + e.service_fee, 0) } };
     },
     async payments() { if (!can('money')) err('للإدارة بس'); return clone(db.payments) },
     async adminReport(from, to) {
@@ -463,6 +470,46 @@
       audit(null, 'broadcast', 'دز إشعار «' + title + '» لـ ' + n); save(); return { n };
     },
     async broadcasts() { return clone(db.broadcasts) },
+    // «اطلب أي شي» و«وصّل غرض»
+    async errandQuote(fl, fg, tl, tg) { return { delivery_fee: Math.max(fee(tl, tg), fl == null ? 0 : fee(fl, fg)), service_fee: db.settings.service_fee, open: db.settings.errands_open !== false } },
+    async errandCreate(p) {
+      await wait(300); const u = me(); if (!u) err('لازم تسجّل دخول'); if (db.settings.errands_open === false || !db.settings.ordering_open) err('هاي الخدمة مسدودة هسه');
+      if (!['buy', 'send'].includes(p.kind)) err('اختار نوع الطلب'); if (p.addr_lat == null) err('حدّد مكان التوصيل');
+      if (db.errands.filter(e => e.customer_id === u.id && ['pending', 'accepted', 'picked'].includes(e.status)).length >= 2) err('عندك طلبين ماشيات — انتظر واحد يخلص');
+      const items = (p.items || []).map(t => String(typeof t === 'string' ? t : (t && t.t) || '').trim().slice(0, 120)).filter(Boolean).map(t => ({ t }));
+      const ph = String(p.to_phone || '').replace(/\D/g, '');
+      if (p.kind === 'buy') { if (!items.length && !p.photo) err('اكتب شنو تريد (أو صوّر القائمة)'); if (items.length > 40) err('القائمة طويلة هواية — 40 سطر أكثر شي') }
+      else { if (p.from_lat == null) err('حدّد منين ياخذ الغرض'); if (!String(p.details || '').trim()) err('اكتب شنو الغرض'); if (ph.length < 10) err('اكتب رقم المستلم') }
+      const q = await M.errandQuote(p.from_lat, p.from_lng, p.addr_lat, p.addr_lng);
+      const e = erTot({ id: uid(), no: ++db.errNo, kind: p.kind, customer_id: u.id, customer_name: u.name, customer_phone: u.phone, driver_id: null, status: 'pending', items, details: String(p.details || '').trim() || null, photo: p.photo || null,
+        from_label: p.from_label || null, from_lat: p.from_lat == null ? null : p.from_lat, from_lng: p.from_lng == null ? null : p.from_lng, from_phone: p.from_phone || null, addr_lat: p.addr_lat, addr_lng: p.addr_lng, addr_label: p.addr_label || null, addr_landmark: p.addr_landmark || null,
+        to_name: p.kind === 'send' ? p.to_name || null : null, to_phone: p.kind === 'send' ? ph : null, payer: p.kind === 'send' && p.payer === 'recipient' ? 'recipient' : 'me', budget: p.kind === 'buy' ? Number(p.budget) || null : null,
+        bill: null, delivery_fee: q.delivery_fee, service_fee: q.service_fee, created_at: now(), service_settled: false });
+      db.errands.unshift(e); save(); emit('errands', e, 'INSERT'); return clone(e);
+    },
+    async myErrands() { const u = me(); return u ? clone(db.errands.filter(e => e.customer_id === u.id)) : [] },
+    async errandById(id) { const e = db.errands.find(x => x.id === id && (x.customer_id === db.session || x.driver_id === db.session || isAdmin())); return e ? clone(e) : null },
+    async errandContacts(id) { const e = db.errands.find(x => x.id === id), d = e && db.drivers.find(x => x.id === e.driver_id), p = d && db.profiles.find(x => x.id === d.id); return d ? { driver_name: d.full_name, driver_phone: p && p.phone, driver_vehicle: d.vehicle, driver_level: d.level } : null },
+    async errandOffers() { if (!activeDriver()) return []; return clone(db.errands.filter(e => e.status === 'pending' && !e.driver_id && e.customer_id !== db.session).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map(e => { const x = Object.assign({}, e, { has_photo: !!e.photo }); delete x.customer_phone; delete x.customer_name; delete x.to_phone; return x })) },
+    async driverErrands() { return clone(db.errands.filter(e => e.driver_id === db.session)) },
+    async errandClaim(id) {
+      await wait(300); if (!activeDriver()) err('حسابك مو مفعّل'); if (erBusy()) err('كمّل مشوارك أول');
+      const e = db.errands.find(x => x.id === id && x.status === 'pending' && !x.driver_id); if (!e) err('سائق ثاني أخذه'); if (e.customer_id === db.session) err('ما تگدر تاخذ طلبك');
+      Object.assign(e, { driver_id: db.session, status: 'accepted', accepted_at: now() }); return erEmit(e);
+    },
+    async errandRelease(id, why) { const e = erDrv(id); if (e.status !== 'accepted') err('ما يصير تتركه هسه'); if (!String(why || '').trim()) err('اكتب السبب'); Object.assign(e, { driver_id: null, status: 'pending', accepted_at: null }); e.items.forEach(i => delete i.ok); return erEmit(e) },
+    async errandItems(id, items) { const e = erDrv(id); if (e.kind !== 'buy' || e.status !== 'accepted') err('ما يصير هسه'); if (items.length !== e.items.length) err('القائمة تغيّرت — حدّث'); e.items.forEach((x, i) => { const ok = items[i] && items[i].ok; if (typeof ok === 'boolean') x.ok = ok; else delete x.ok }); return erEmit(e) },
+    async errandBought(id, bill, photo) { const e = erDrv(id); if (e.kind !== 'buy' || e.status !== 'accepted') err('ما يصير هسه'); if (!(bill >= 0) || bill > 5e6) err('اكتب مبلغ الفاتورة'); if (bill % 250) err('المبلغ لازم يكون من مضاعفات 250'); Object.assign(e, { bill, bill_photo: photo || null, status: 'picked', picked_at: now() }); erTot(e); return erEmit(e) },
+    async errandPickup(id) { const e = erDrv(id); if (e.kind !== 'send' || e.status !== 'accepted') err('ما يصير هسه'); Object.assign(e, { status: 'picked', picked_at: now() }); return erEmit(e) },
+    async errandDeliver(id, photo) { const e = erDrv(id); if (e.status !== 'picked') err('بعدك ما استلمت'); if (!photo) err('صوّر قبل ما تسلّم'); Object.assign(e, { status: 'delivered', delivered_at: now(), delivery_photo: photo }); return erEmit(e) },
+    async errandCancel(id, why) {
+      const e = erMine(id);
+      if (can('orders') && e.customer_id !== db.session) { if (['delivered', 'cancelled'].includes(e.status)) err('الطلب خلص'); if (!String(why || '').trim()) err('اكتب السبب'); Object.assign(e, { status: 'cancelled', cancelled_at: now(), cancelled_by: 'admin', cancel_reason: why }); return erEmit(e) }
+      if (e.customer_id !== db.session) err('ما يصير'); if (e.status !== 'pending') err('السائق أخذه — احجي ويّاه أو ويّا الدعم');
+      Object.assign(e, { status: 'cancelled', cancelled_at: now(), cancelled_by: 'customer', cancel_reason: why || null }); return erEmit(e);
+    },
+    async errandRate(id, n) { const e = erMine(id); if (e.customer_id === db.session && e.status === 'delivered' && !e.rating) { e.rating = n; save() } },
+    async adminErrands() { if (!can('orders')) err('للإدارة بس'); return clone(db.errands.map(e => { const d = db.drivers.find(x => x.id === e.driver_id), p = d && db.profiles.find(x => x.id === d.id); return Object.assign({}, e, { driver_name: d ? d.full_name : null, driver_phone: p ? p.phone : null }) })) },
     async adminCoupons() {
       if (!can('shops')) err('للإدارة بس');
       return clone(db.coupons.map(c => { const os = db.orders.filter(o => o.coupon_id === c.id), dl = os.filter(o => o.status === 'delivered'), s = db.shops.find(x => x.id === c.shop_id), pu = db.profiles.find(x => x.id === c.for_user);

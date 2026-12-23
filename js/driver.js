@@ -130,13 +130,14 @@
       const today = mine.filter(o => o.status === 'delivered' && A.dayLabel(o.delivered_at) === 'اليوم');
       const root = A.$('#app .page');
       root.innerHTML = hdr('الطلبات', '<div class="row mt" style="position:relative;gap:10px"><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">توصيلات اليوم</span><b class="num">' + today.length + '</b></div><div class="tile grow" style="background:rgba(255,255,255,.08)"><span class="small muted">أجورك اليوم</span><b class="num">' + fmt(today.reduce((a, o) => a + o.delivery_fee, 0)) + '</b></div></div>') +
-        '<div class="pad">' + A.push.card('pe', 'حتى يرن الموبايل بالمشاوير حتى لو التطبيق مسدود') + shLine +
+        '<div class="pad">' + A.push.card('pe', 'حتى يرن الموبايل بالمشاوير حتى لو التطبيق مسدود') + shLine + '<div id="erof">' + (A._erofLast || '') + '</div>' +
         (trip ? '<a href="#/d/trip/' + trip.id + '" class="card row mt" style="background:#1BB5B0;text-decoration:none;color:#0F2A44;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="ico" style="background:#0F2A44;width:52px;height:52px">' + I('scooter', 26, '#1BB5B0') + '</span><span class="grow"><b class="t t3">مشوارك الحالي</b><br><span class="small">' + esc(trip.shops && trip.shops.name || '') + ' · ' + A.STATUS[trip.status] + '</span></span>' + I('chev', 22, '#0F2A44', 2.6) + '</a>' : '') +
         (!S.driver.online ? '<div class="empty">' + I('moto', 60, '#9FB3C4', 1.6) + '<p class="t t3">انت طافي</p><p class="small">شغّل حتى توصلك المشاوير</p><button class="btn" id="on2" style="width:auto;display:inline-flex;margin-top:10px">شغّلني</button></div>'
           : '<h2 class="t t3 mt2">مشاوير متاحة</h2>' + (offers.length ? '<div class="col mt" style="gap:12px">' + offers.map(f => '<div class="card"><div class="row between"><span><b class="t t3">' + esc(f.shop_name) + '</b><br><span class="small muted">لـ ' + esc(f.addr_label || 'بيت الزبون') + (f.shop_lat ? ' · <span class="num">' + A.km(A.distM(f.shop_lat, f.shop_lng, f.addr_lat, f.addr_lng)) + '</span>' : '') + '</span></span><span style="text-align:left"><span class="small muted">أجرتك</span><br><b class="t num" style="font-size:24px;color:#0B7F7B">' + fmt(f.delivery_fee) + '</b></span></div>' +
             '<div class="row mt" style="gap:8px;flex-wrap:wrap"><span class="pill sand">تستلم <span class="num">' + fmt(f.total) + '</span></span><span class="pill sand"><span class="num">' + f.items_count + '</span> أغراض</span>' + (A.offerTurn(f, S.driver.id) ? '<span class="pill" style="background:#FBF3D9;color:#8A6A10">🔒 دورك</span>' : '') + '</div>' + (trip ? '' : '<button class="btn navy mt" data-take="' + f.order_id + '">آخذه</button>') + '</div>').join('') + '</div>'
             : '<div class="empty">' + LOGO(70, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو مشاوير هسه</p><p class="small">من يجي مشوار، الموبايل يرن</p></div>')) + '</div>';
       bindOn(root); A.push.bind(root, 'pe', 'driver');
+      if (A.drvErrands) A.drvErrands(A.$('#erof', root), S.driver.online && !trip).then(() => { const x = A.$('#erof', root); if (x) A._erofLast = x.innerHTML });
       const on2 = A.$('#on2', root); if (on2) on2.onclick = () => A.$('#on', root).click();
       A.$$('[data-take]', root).forEach(b => b.onclick = async () => { b.disabled = true; mine.add(b.dataset.take); try { await A.api.claim(b.dataset.take); A.go('/d/trip/' + b.dataset.take) } catch (e) { A.fail(e); draw() } });
     };
@@ -210,7 +211,9 @@
   A.route('/d/money', async () => {
     if (!(await ensureDriver())) return;
     A.view('<div class="spin"></div>', 'driver');
-    const all = (await A.api.driverOrders()).filter(o => o.status === 'delivered');
+    const [ordAll, errAll] = await Promise.all([A.api.driverOrders(), A.api.driverErrands().catch(() => [])]);
+    // «اطلب أي شي» تنحسب ويّا الطلبات: الأجرة إله، ورسوم الخدمة عليه، وما بيها فلوس للمحل
+    const all = ordAll.filter(o => o.status === 'delivered').concat(errAll.filter(e => e.status === 'delivered').map(e => Object.assign({}, e, { errand: true, items_total: 0, shop_cash: 0, shop_cash_paid: true, app_cash: e.service_fee, shops: { name: e.kind === 'buy' ? 'اطلب أي شي' : 'وصّل غرض' } }))).sort((a, b) => String(b.delivered_at).localeCompare(String(a.delivered_at)));
     let range = 'week';
     const draw = () => {
       const now = new Date(), start = range === 'day' ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : range === 'week' ? new Date(Date.now() - 7 * 864e5) : new Date(now.getFullYear(), now.getMonth(), 1);

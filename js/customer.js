@@ -64,7 +64,7 @@
       '<div class="row between"><button id="addr" class="row" style="border:0;background:none;padding:0;text-align:right"><span class="ico" style="width:48px;height:48px;border-radius:16px">' + I('pin', 24, '#0B7F7B') + '</span>' +
       '<span class="col" style="gap:0"><span class="small muted">التوصيل إلى</span><span class="t row" style="font-size:21px;gap:4px">' + esc(addr ? addr.label : 'حدّد مكانك') + I('down', 18) + '</span></span></button>' +
       '<a href="#/orders" class="ico" style="width:48px;height:48px;border-radius:16px" aria-label="طلباتي">' + I('receipt', 24, '#0B7F7B') + '</a></div>' +
-      '<label class="field" style="height:52px;border-radius:18px">' + I('search', 22, '#4A5F74') + '<input id="q" type="search" placeholder="ابحث عن محل أو أكلة أو غرض"></label><div id="sr"></div></div>' +
+      '<label class="field" style="height:52px;border-radius:18px">' + I('search', 22, '#4A5F74') + '<input id="q" type="search" placeholder="ابحث عن محل أو أكلة أو غرض"></label><div id="sr"></div><div id="erh"></div></div>' +
       '<div class="scroll-x" style="gap:12px;padding-top:16px;padding-bottom:4px">' + CATS.map(([k, t, ic]) => '<button type="button" data-cat="' + k + '" style="flex:none;width:72px;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600"><span style="width:72px;height:72px;border-radius:22px;background:#0F2A44;display:flex;align-items:center;justify-content:center">' + I(ic, 30, '#fff') + '</span>' + t + '</button>').join('') + '</div>' +
       (banners.length ? '<div class="pad mt"><div id="bn" style="display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:26px">' + banners.map(b => {
         const inner = '<span style="position:absolute;inset:0;background:#0F2A44 url(\'' + esc(b.image_url) + '\') center/cover"></span>' + (b.title || b.sub ? '<span style="position:absolute;inset:auto 0 0 0;padding:16px 18px;background:linear-gradient(transparent,rgba(15,42,68,.86));text-align:right">' + (b.title ? '<b class="t" style="display:block;font-size:22px">' + esc(b.title) + '</b>' : '') + (b.sub ? '<span class="small" style="color:#CFEFEC">' + esc(b.sub) + '</span>' : '') + '</span>' : '');
@@ -78,6 +78,7 @@
       (promos.length ? '<div style="margin-top:20px;padding:18px 0 18px;background:var(--mint);border-radius:30px 30px 0 0"><div class="pad row between"><div><h2 class="t t2">عروض الأسبوع</h2><p class="small" style="margin:0;color:#2B4257">خصومات من محلات عانة</p></div><a href="#/offers" class="ico" style="background:#fff;border-radius:999px" aria-label="كل العروض">' + I('chev', 20, '#0F2A44', 2.4) + '</a></div>' +
         '<div class="scroll-x" style="gap:12px;margin-top:12px">' + promos.map(p => '<a href="#/shop/' + p.shop_id + '" class="row" style="flex:none;width:280px;height:96px;border-radius:22px;background:#fff;padding:8px;text-decoration:none;color:inherit">' + logoBox(p.shops || {}, 80, 16) + '<span class="grow"><span class="pill navy" style="color:#1BB5B0">' + esc(p.badge) + '</span><span class="t" style="display:block;font-size:17px;margin-top:4px">' + esc(p.shops && p.shops.name || '') + '</span><span class="tiny muted">' + esc(p.line || '') + '</span></span></a>').join('') + '</div></div>' : '') +
       '<div class="pad" style="padding:18px 20px 20px;' + (promos.length ? 'background:var(--mint);' : '') + '"><h2 class="t t2">كل المحلات</h2><div id="list" class="col" style="gap:12px;margin-top:12px"></div></div>', 'customer');
+    A.errandTiles && A.errandTiles(A.$('#erh', root));
     root.addEventListener('click', e => { const b = e.target.closest('[data-sp]'); if (!b) return; A.store.set('openProd', b.dataset.sp); A.go('/shop/' + b.dataset.ss) });
     const R = sel => A.$(sel, root);
     A.$$('[data-cat]', root).forEach(b => b.onclick = () => { cat = b.dataset.cat; A.store.set('homeCat', cat); draw() });
@@ -408,14 +409,16 @@
       A.$('#app .page').innerHTML =
         '<div class="hdr-navy" style="padding-bottom:20px"><h1 class="t t1">طلباتي</h1><div class="row mt" style="gap:8px">' +
         ['now:الحالية', 'old:السابقة'].map(x => { const [k, t] = x.split(':'); return '<button class="chip' + (tab === k ? ' on' : '') + '" data-t="' + k + '" style="' + (tab === k ? 'background:#1BB5B0;color:#0F2A44' : 'background:rgba(255,255,255,.1);color:#fff;box-shadow:none') + '">' + t + '</button>' }).join('') + '</div></div>' +
-        '<div class="pad col" style="gap:12px;margin-top:16px">' + (rows.length ? rows.map(o => '<a href="#/track/' + o.id + '" class="card" style="text-decoration:none;color:inherit;' + (live(o) ? 'box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)' : '') + '">' +
+        '<div class="pad col" style="gap:12px;margin-top:16px"><div id="ero" class="col" style="gap:12px"></div>' + (rows.length ? rows.map(o => '<a href="#/track/' + o.id + '" class="card" style="text-decoration:none;color:inherit;' + (live(o) ? 'box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)' : '') + '">' +
           '<div class="row">' + logoBox(o.shops || {}, 48, 14) + '<span class="grow"><b>' + esc(o.shops && o.shops.name || '') + '</b><br><span class="small muted">' + A.dayLabel(o.created_at) + ' · ' + A.hm(o.created_at) + ' · رقم <span class="num">' + o.number + '</span></span></span>' +
           '<span class="pill ' + (live(o) ? 'tq' : o.status === 'delivered' ? 'mint' : 'orange') + '">' + A.STATUS[o.status] + '</span></div>' +
           '<div class="row between mt"><span class="small muted">' + A.liveItems(o).map(i => i.qty + '× ' + esc(i.name)).join('، ').slice(0, 60) + '</span><b>' + money(o.total) + '</b></div></a>').join('')
           : '<div class="empty">' + LOGO(80, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">' + (tab === 'now' ? 'ماكو طلب هسه' : 'ماكو طلبات قبل') + '</p><a href="#/home" class="link">روح للمحلات</a></div>') + '</div>';
       A.$$('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; draw() });
+      if (A.errandsInOrders) A.errandsInOrders(A.$('#ero'), tab).then(() => { const ero = A.$('#ero'); if (ero && ero.children.length) A.$$('#app .empty').forEach(x => x.style.display = 'none') });
     };
-    if (!list.some(live)) tab = 'old';
+    const ers = A.api.myErrands ? await A.api.myErrands().catch(() => []) : [];
+    if (!list.some(live) && !ers.some(e => ['pending', 'accepted', 'picked'].includes(e.status))) tab = 'old';
     draw();
   });
 
