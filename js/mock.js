@@ -43,6 +43,7 @@
   let db; try { db = JSON.parse(localStorage.getItem(K)) || seed() } catch (e) { db = seed() }
   db.order_asks = db.order_asks || []; db.banners = db.banners || []; db.payments = db.payments || []; db.support = db.support || []; db.payNo = db.payNo || 0;
   db.profiles.forEach(p => { p.staff_perms = p.staff_perms || [] });
+  db.orders.forEach(o => { if (o.app_cash == null) { o.discount = o.discount || 0; o.disc_shop = o.disc_shop || 0; o.shop_cash = o.items_total - o.disc_shop; o.app_cash = o.service_fee - o.discount + o.disc_shop } });
   db.shop_staff = db.shop_staff || [];
   db.shift_bookings = db.shift_bookings || [];
   db.shift_slots = db.shift_slots || [0, 1, 2, 3, 4, 5, 6].flatMap(d => [{ id: 'sl' + d + 'a', dow: d, starts: '10:00', ends: '16:00', capacity: 3, active: true }, { id: 'sl' + d + 'b', dow: d, starts: '16:00', ends: '23:00', capacity: 3, active: true }]);
@@ -63,6 +64,35 @@
   const isOwner = () => !!(me() && me().is_admin);
   const fmtN = n => Number(n || 0).toLocaleString('en-US');
   db.audit = db.audit || []; db.broadcasts = db.broadcasts || []; db.auditNo = db.auditNo || 0;
+  db.coupons = db.coupons || [
+    { id: 'cp1', code: 'FURAT10', title: 'خصم فرات', kind: 'pct', value: 10, max_off: 2000, min_order: 5000, shop_id: null, shop_type: null, shop_pct: 0, uses_limit: null, per_user: 1, first_only: false, for_user: null, listed: true, starts_at: null, ends_at: null, active: true, created_at: now() },
+    { id: 'cp2', code: null, title: 'توصيل مجاني من الديرة', kind: 'free', value: 0, max_off: null, min_order: 8000, shop_id: 's1', shop_type: null, shop_pct: 0, uses_limit: null, per_user: 5, first_only: false, for_user: null, listed: true, starts_at: null, ends_at: null, active: true, created_at: now() },
+    { id: 'cp3', code: 'HALA', title: 'أهلاً بيك بفرات', kind: 'amt', value: 3000, max_off: null, min_order: 10000, shop_id: null, shop_type: null, shop_pct: 0, uses_limit: 100, per_user: 1, first_only: true, for_user: null, listed: true, starts_at: null, ends_at: null, active: true, created_at: now() }];
+  const cpText = c => c.kind === 'pct' ? 'خصم ' + c.value + '%' + (c.max_off ? ' لحد ' + fmtN(c.max_off) : '') : c.kind === 'amt' ? 'خصم ' + fmtN(c.value) + ' د.ع' : 'توصيل مجاني';
+  const cpAmounts = (c, sub, f) => { let off = c.kind === 'pct' ? Math.floor(sub * c.value / 100 / 250) * 250 : c.kind === 'amt' ? Math.min(c.value, sub) : f; if (c.kind === 'pct' && c.max_off) off = Math.min(off, c.max_off); off = Math.max(0, off || 0); return { off, shop_part: c.shop_pct >= 100 ? off : Math.floor(off * c.shop_pct / 100 / 250) * 250 } };
+  const cpUsed = (c, uid) => db.orders.filter(o => o.coupon_id === c.id && !['rejected', 'cancelled'].includes(o.status) && (!uid || o.customer_id === uid)).length;
+  function cpErr(c, shopId, uid, sub, f) {
+    if (!c || !c.active || (c.for_user && c.for_user !== uid)) return 'الكود غلط أو موقوف';
+    if (c.starts_at && new Date(c.starts_at) > Date.now()) return 'الكود يشتغل من ' + new Date(c.starts_at).toLocaleDateString('en-GB').slice(0, 5);
+    if (c.ends_at && new Date(c.ends_at) < Date.now()) return 'الكود خلص وقته';
+    const sh = db.shops.find(x => x.id === shopId) || {};
+    if (c.shop_id && c.shop_id !== shopId) return 'هذا الكود لـ«' + ((db.shops.find(x => x.id === c.shop_id) || {}).name || 'محل ثاني') + '» بس';
+    if (c.shop_type && c.shop_type !== sh.type) return 'هذا الكود ' + ({ restaurant: 'للمطاعم', market: 'للماركتات', cosmetics: 'لمحلات التجميل' }[c.shop_type] || 'لمحلات ثانية') + ' بس';
+    if (sub < c.min_order) return 'الكود لطلب من ' + fmtN(c.min_order) + ' د.ع وفوگ (بلا التوصيل)';
+    if (c.first_only && db.orders.some(o => o.customer_id === uid && o.status === 'delivered')) return 'الكود لأول طلب بس';
+    if (c.uses_limit && cpUsed(c) >= c.uses_limit) return 'الكود خلص — انستعمل كله';
+    if (cpUsed(c, uid) >= Math.max(1, c.per_user || 1)) return c.per_user > 1 ? 'استعملت هذا الكود ' + c.per_user + ' مرات' : 'استعملت هذا الكود قبل';
+    if (cpAmounts(c, sub, f).off <= 0) return c.kind === 'free' ? 'التوصيل أصلاً بلا أجرة' : 'الطلب صغير على هذا الخصم';
+    return null;
+  }
+  function cpPick(code, shopId, uid, sub, f) {
+    code = String(code || '').trim().toUpperCase();
+    if (code) { const c = db.coupons.find(x => x.code && x.code.toUpperCase() === code); const e = cpErr(c, shopId, uid, sub, f); if (e) return { err: e, off: 0, shop_part: 0 }; return Object.assign({ c }, cpAmounts(c, sub, f)) }
+    let best = { off: 0, shop_part: 0 };
+    db.coupons.filter(c => !c.code && c.active).forEach(c => { if (!cpErr(c, shopId, uid, sub, f)) { const a = cpAmounts(c, sub, f); if (a.off > best.off) best = Object.assign({ c }, a) } });
+    return best;
+  }
+  const money = o => { o.discount = o.discount || 0; o.disc_shop = o.disc_shop || 0; o.total = o.items_total + o.delivery_fee + o.service_fee - o.discount; o.shop_cash = o.items_total - o.disc_shop; o.app_cash = o.service_fee - o.discount + o.disc_shop; return o };
   const audit = (shop, kind, summary) => { const u = me(); if (!u) return; const role = u.is_admin ? 'الإدارة' : shop && db.shops.find(x => x.id === shop && x.owner_id === u.id) ? 'صاحب المحل' : shop && db.shop_staff && db.shop_staff.find(x => x.shop_id === shop && x.user_id === u.id) ? 'موظف المحل' : '';
     db.audit.unshift({ id: ++db.auditNo, at: now(), actor_name: u.name || u.phone, actor_role: role, shop_id: shop || null, kind, summary }); db.audit = db.audit.slice(0, 500) };
   const can = p => !!(me() && !me().blocked && (me().is_admin || (me().staff_perms || []).includes(p)));
@@ -112,8 +142,11 @@
   function touch(o) { o.changed_at = now(); save(); emit('orders', o, 'UPDATE') }
   function recalc(o) {
     const its = db.order_items.filter(i => i.order_id === o.id && !i.removed);
-    o.items_total = its.reduce((a, i) => a + i.price * i.qty, 0); o.commission = Math.round(o.items_total * db.settings.commission_rate);
-    o.total = o.items_total + o.delivery_fee + o.service_fee; sync(o); touch(o);
+    o.items_total = its.reduce((a, i) => a + i.price * i.qty, 0);
+    const c = o.coupon_id && db.coupons.find(x => x.id === o.coupon_id);
+    if (c) { const a = cpAmounts(c, o.items_total, o.delivery_fee); o.discount = a.off; o.disc_shop = a.shop_part }
+    o.commission = Math.round((o.items_total - (o.disc_shop || 0)) * db.settings.commission_rate);
+    money(o); sync(o); touch(o);
   }
   function statsFor(id) {
     const day = 864e5, t = Date.now();
@@ -147,7 +180,7 @@
       db.offers.push(f); emit('order_offers', f, 'INSERT');
     } else emit('order_offers', { order_id: o.id }, 'DELETE');
   }
-  function upd(o, patch) { Object.assign(o, patch); o.total = o.items_total + o.delivery_fee + o.service_fee; sync(o); save(); emit('orders', o, 'UPDATE'); return clone(o) }
+  function upd(o, patch) { Object.assign(o, patch); money(o); sync(o); save(); emit('orders', o, 'UPDATE'); return clone(o) }
 
   const M = {
     async sendCode(phone) { await wait(300); if (!phone) err('رقم غلط'); return { test_code: '1234' } },
@@ -182,11 +215,34 @@
     async shopById(id) { const s = db.shops.find(s => s.id === id && (s.status === 'active' || s.owner_id === db.session || isAdmin())); return s ? clone(s) : null },
     async menu(shopId) { await wait(); const own = shopCan(shopId, 'menu') || isAdmin(); return { cats: clone(db.categories.filter(c => c.shop_id === shopId).sort((a, b) => a.sort - b.sort)), prods: clone(db.products.filter(p => p.shop_id === shopId && (own || !p.hidden)).sort((a, b) => a.sort - b.sort)) } },
     async promos() { return db.promos.filter(p => p.active).map(p => Object.assign(clone(p), { shops: clone(db.shops.find(s => s.id === p.shop_id)) })) },
-    async quote(shopId, items, lat, lng) {
+    async quote(shopId, items, lat, lng, code) {
       const sub = items.reduce((a, it) => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); return a + (p ? unitOf(p, it.opts).unit * it.qty : 0) }, 0);
-      const f = fee(lat, lng); return { items_total: sub, delivery_fee: f, service_fee: db.settings.service_fee, total: sub + f + db.settings.service_fee };
+      const f = fee(lat, lng), cp = db.session ? cpPick(code, shopId, db.session, sub, f) : { off: 0 };
+      return { items_total: sub, delivery_fee: f, service_fee: db.settings.service_fee, discount: cp.off, coupon: cp.c ? { code: cp.c.code, title: cp.c.title, auto: !cp.c.code } : null, coupon_err: cp.err || null, total: sub + f + db.settings.service_fee - cp.off };
     },
-    async placeOrder(shopId, items, addr, note, when) {
+    async myCoupons(shopId) {
+      const u = me(); if (!u) return []; const sh = db.shops.find(x => x.id === shopId);
+      return clone(db.coupons.filter(c => c.active && (c.listed || c.for_user === u.id) && (!c.for_user || c.for_user === u.id) && (!c.starts_at || new Date(c.starts_at) <= Date.now()) && (!c.ends_at || new Date(c.ends_at) > Date.now())
+        && (!shopId || ((!c.shop_id || c.shop_id === shopId) && (!c.shop_type || (sh && c.shop_type === sh.type))))
+        && !(c.first_only && db.orders.some(o => o.customer_id === u.id && o.status === 'delivered')) && !(c.uses_limit && cpUsed(c) >= c.uses_limit) && cpUsed(c, u.id) < Math.max(1, c.per_user || 1))
+        .map(c => { const s = db.shops.find(x => x.id === c.shop_id); return Object.assign({}, c, { text: cpText(c), auto: !c.code, mine: !!c.for_user, shop_name: s ? s.name : null, shop_logo: s ? s.logo_url : null }) }));
+    },
+    async search(text) {
+      const nz = t => String(t || '').toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '');
+      const q = nz(String(text || '').trim()); if (q.length < 2) return { shops: [], products: [] };
+      const act = db.shops.filter(s => s.status === 'active');
+      return clone({ shops: act.filter(s => nz(s.name).includes(q)).slice(0, 10).map(s => ({ id: s.id, name: s.name, type: s.type, logo_url: s.logo_url, is_open: s.is_open })),
+        products: db.products.filter(p => !p.hidden && act.some(s => s.id === p.shop_id) && (nz(p.name).includes(q) || nz(p.description).includes(q)))
+          .sort((a, b) => (b.available - a.available) || (nz(b.name).startsWith(q) - nz(a.name).startsWith(q)) || a.name.length - b.name.length).slice(0, 40)
+          .map(p => { const s = act.find(x => x.id === p.shop_id); return { id: p.id, name: p.name, price: p.price, was_price: p.was_price, image_url: p.image_url, available: p.available, shop_id: p.shop_id, shop_name: s.name, shop_logo: s.logo_url, shop_type: s.type } }) });
+    },
+    async topProducts(shopId, n) {
+      const cnt = {}; db.orders.filter(o => o.status === 'delivered').forEach(o => db.order_items.filter(i => i.order_id === o.id && !i.removed && i.product_id).forEach(i => { cnt[i.product_id] = (cnt[i.product_id] || 0) + i.qty }));
+      if (!Object.keys(cnt).length) db.products.forEach((p, i) => { cnt[p.id] = 10 - i });  // تجربة: ماكو طلبات بعد
+      return clone(Object.entries(cnt).map(([id, sold]) => ({ p: db.products.find(p => p.id === id), sold })).filter(x => x.p && !x.p.hidden && x.p.available && (!shopId || x.p.shop_id === shopId))
+        .sort((a, b) => b.sold - a.sold).slice(0, n || 12).map(x => { const s = db.shops.find(y => y.id === x.p.shop_id) || {}; return { id: x.p.id, name: x.p.name, price: x.p.price, was_price: x.p.was_price, image_url: x.p.image_url, shop_id: x.p.shop_id, shop_name: s.name, shop_logo: s.logo_url, sold: x.sold } }));
+    },
+    async placeOrder(shopId, items, addr, note, when, code) {
       await wait(400); const u = me(); if (!u) err('لازم تسجّل دخول');
       if (!db.settings.ordering_open) err('الطلبات مسدودة هسه');
       const s = db.shops.find(s => s.id === shopId); if (!s || s.status !== 'active') err('المحل مو موجود');
@@ -196,7 +252,9 @@
       let sub = 0; items.forEach(it => { const p = db.products.find(p => p.id === it.product_id && p.shop_id === shopId); if (!p || p.hidden) err('أكلة مو موجودة'); if (!p.available) err('«' + p.name + '» خلصانة هسه'); const u = unitOf(p, it.opts); sub += u.unit * it.qty });
       const num = db.orders.filter(o => o.shop_id === shopId).reduce((a, o) => Math.max(a, o.number), 0) + 1;
       const o = { id: uid(), number: num, customer_id: u.id, shop_id: shopId, driver_id: null, status: 'pending', customer_name: u.name, customer_phone: u.phone, addr_lat: addr.lat, addr_lng: addr.lng, addr_label: addr.label, addr_landmark: addr.landmark, note: note || null, items_total: sub, delivery_fee: fee(addr.lat, addr.lng), service_fee: db.settings.service_fee, commission: Math.round(sub * db.settings.commission_rate), prep_minutes: null, created_at: now(), shop_cash_paid: false, commission_settled: false, service_settled: false, rating: null };
-      o.total = o.items_total + o.delivery_fee + o.service_fee; o.scheduled_for = when ? new Date(when).toISOString() : null;
+      const cp = cpPick(code, shopId, u.id, sub, o.delivery_fee); if (cp.err) err(cp.err);
+      if (cp.c) { o.coupon_id = cp.c.id; o.coupon_code = cp.c.code; o.coupon_title = cp.c.title; o.discount = cp.off; o.disc_shop = cp.shop_part; o.commission = Math.round((sub - cp.shop_part) * db.settings.commission_rate) }
+      money(o); o.scheduled_for = when ? new Date(when).toISOString() : null;
       db.orders.unshift(o);
       items.forEach(it => { const p = db.products.find(p => p.id === it.product_id); const u = unitOf(p, it.opts); db.order_items.push({ id: uid(), order_id: o.id, product_id: p.id, name: p.name, price: u.unit, qty: it.qty, note: it.note || null, options: u.label }) });
       save(); emit('orders', o, 'INSERT'); return clone(o);
@@ -304,7 +362,7 @@
     async setShop(id, status, sort) { if (!isAdmin()) err('للإدارة بس'); const s = db.shops.find(s => s.id === id); s.status = status; if (sort != null) s.sort = sort; if (status !== 'active') s.is_open = false; save(); return clone(s) },
     async setDriver(id, status, deposit) { if (!isAdmin()) err('للإدارة بس'); const d = db.drivers.find(d => d.id === id); d.status = status; if (deposit != null) d.deposit_paid = deposit; if (status !== 'active') d.online = false; save(); return clone(d) },
     async settleShop(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.shop_id === id && o.status === 'delivered' && !o.commission_settled) { o.commission_settled = true; n++; a += o.commission } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'shop', party_id: id, party_name: (db.shops.find(s => s.id === id) || {}).name, kind: 'commission', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
-    async settleDriver(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.driver_id === id && o.status === 'delivered' && !o.service_settled) { o.service_settled = true; n++; a += o.service_fee } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'driver', party_id: id, party_name: (db.drivers.find(d => d.id === id) || {}).full_name, kind: 'service', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
+    async settleDriver(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.driver_id === id && o.status === 'delivered' && !o.service_settled) { o.service_settled = true; n++; a += (o.app_cash ?? o.service_fee) } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'driver', party_id: id, party_name: (db.drivers.find(d => d.id === id) || {}).full_name, kind: 'service', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
     // ── الإدارة مثل واصل ──
     async driverBoard() {
       if (!can('drivers') && !can('orders')) err('للإدارة بس');
@@ -315,7 +373,7 @@
         const rt = mine.filter(o => o.driver_rating && o.driver_rate_reason !== 'shop').slice(-29);
         const tr = mine.find(o => ['accepted', 'ready', 'picked'].includes(o.status));
         return { id: d.id, name: d.full_name, phone: p.phone, vehicle: d.vehicle, status: d.status, online: d.online, last_seen: d.last_seen || (d.online ? now() : null), last_lat: d.last_lat, last_lng: d.last_lng, level: d.level || 'bronze', photo_url: d.photo_url, created_at: d.created_at, deposit_paid: d.deposit_paid, blocked: !!p.blocked,
-          today: td.length, today_fees: td.reduce((a, o) => a + o.delivery_fee, 0), owes: del.filter(o => !o.service_settled).reduce((a, o) => a + o.service_fee, 0), total: del.length,
+          today: td.length, today_fees: td.reduce((a, o) => a + o.delivery_fee, 0), owes: del.filter(o => !o.service_settled).reduce((a, o) => a + (o.app_cash ?? o.service_fee), 0), total: del.length,
           rating: rt.length ? Math.round(rt.reduce((a, o) => a + o.driver_rating, 0) / rt.length * 10) / 10 : null,
           trip: tr ? { id: tr.id, number: tr.number, status: tr.status, shop: (db.shops.find(s => s.id === tr.shop_id) || {}).name, addr: tr.addr_label, at: tr.assigned_at } : null };
       });
@@ -343,9 +401,9 @@
       const grp = (f, key, amt, info) => { const g = {}; del.filter(f).forEach(o => { const k = o[key]; g[k] = g[k] || Object.assign({ id: k, amount: 0, n: 0, oldest: o.delivered_at }, info(k)); g[k].amount += o[amt]; g[k].n++; if (o.delivered_at < g[k].oldest) g[k].oldest = o.delivered_at }); return Object.values(g).sort((a, b) => String(a.oldest).localeCompare(String(b.oldest))) };
       const pm = db.payments.filter(x => new Date(x.created_at) >= m0), em = del.filter(o => new Date(o.delivered_at) >= m0);
       return { shops: grp(o => !o.commission_settled && o.commission > 0, 'shop_id', 'commission', k => { const s = db.shops.find(x => x.id === k) || {}; return { name: s.name, phone: s.phone } }),
-        drivers: grp(o => !o.service_settled && o.driver_id && o.service_fee > 0, 'driver_id', 'service_fee', k => ({ name: (db.drivers.find(x => x.id === k) || {}).full_name, phone: (db.profiles.find(x => x.id === k) || {}).phone })),
+        drivers: grp(o => !o.service_settled && o.driver_id && (o.app_cash ?? o.service_fee) !== 0, 'driver_id', 'app_cash', k => ({ name: (db.drivers.find(x => x.id === k) || {}).full_name, phone: (db.profiles.find(x => x.id === k) || {}).phone })),
         paid_month: { commission: pm.filter(x => x.kind === 'commission').reduce((a, x) => a + x.amount, 0), service: pm.filter(x => x.kind === 'service').reduce((a, x) => a + x.amount, 0) },
-        earned_month: { commission: em.reduce((a, o) => a + o.commission, 0), service: em.reduce((a, o) => a + o.service_fee, 0), orders: em.length } };
+        earned_month: { commission: em.reduce((a, o) => a + o.commission, 0), service: em.reduce((a, o) => a + o.service_fee, 0), orders: em.length, discount_app: em.reduce((a, o) => a + (o.discount || 0) - (o.disc_shop || 0), 0) } };
     },
     async payments() { if (!can('money')) err('للإدارة بس'); return clone(db.payments) },
     async adminReport(from, to) {
@@ -354,7 +412,7 @@
       const days = {}; os.forEach(o => { const d = o.created_at.slice(0, 10); days[d] = days[d] || { d, orders: 0, sales: 0 }; days[d].orders++; if (o.status === 'delivered') days[d].sales += o.items_total });
       const shops = {}; os.forEach(o => { const s = shops[o.shop_id] = shops[o.shop_id] || { id: o.shop_id, name: (db.shops.find(x => x.id === o.shop_id) || {}).name, orders: 0, delivered: 0, cancelled: 0, sales: 0, commission: 0 }; s.orders++; if (o.status === 'delivered') { s.delivered++; s.sales += o.items_total; s.commission += o.commission } if (['cancelled', 'rejected'].includes(o.status)) s.cancelled++ });
       const drv = {}; os.filter(o => o.driver_id).forEach(o => { const d = drv[o.driver_id] = drv[o.driver_id] || { id: o.driver_id, name: (db.drivers.find(x => x.id === o.driver_id) || {}).full_name, delivered: 0, fees: 0, r: [] }; if (o.status === 'delivered') { d.delivered++; d.fees += o.delivery_fee } if (o.driver_rating) d.r.push(o.driver_rating) });
-      return { totals: { orders: os.length, delivered: dl.length, cancelled: os.filter(o => ['cancelled', 'rejected'].includes(o.status)).length, sales: sum(dl, 'items_total'), commission: sum(dl, 'commission'), service: sum(dl, 'service_fee'), delivery: sum(dl, 'delivery_fee'), customers: new Set(os.map(o => o.customer_id)).size },
+      return { totals: { orders: os.length, delivered: dl.length, cancelled: os.filter(o => ['cancelled', 'rejected'].includes(o.status)).length, sales: sum(dl, 'items_total'), commission: sum(dl, 'commission'), service: sum(dl, 'service_fee'), delivery: sum(dl, 'delivery_fee'), discount: sum(dl, 'discount'), discount_app: dl.reduce((a, o) => a + (o.discount || 0) - (o.disc_shop || 0), 0), customers: new Set(os.map(o => o.customer_id)).size },
         days: Object.values(days).sort((a, b) => a.d.localeCompare(b.d)), shops: Object.values(shops).sort((a, b) => b.sales - a.sales || b.orders - a.orders),
         drivers: Object.values(drv).map(d => ({ id: d.id, name: d.name, delivered: d.delivered, fees: d.fees, rating: d.r.length ? Math.round(d.r.reduce((a, x) => a + x, 0) / d.r.length * 10) / 10 : null })).sort((a, b) => b.delivered - a.delivered) };
     },
@@ -405,6 +463,29 @@
       audit(null, 'broadcast', 'دز إشعار «' + title + '» لـ ' + n); save(); return { n };
     },
     async broadcasts() { return clone(db.broadcasts) },
+    async adminCoupons() {
+      if (!can('shops')) err('للإدارة بس');
+      return clone(db.coupons.map(c => { const os = db.orders.filter(o => o.coupon_id === c.id), dl = os.filter(o => o.status === 'delivered'), s = db.shops.find(x => x.id === c.shop_id), pu = db.profiles.find(x => x.id === c.for_user);
+        return Object.assign({}, c, { text: cpText(c), shop_name: s ? s.name : null, user_name: pu ? pu.name : null, used: cpUsed(c), delivered: dl.length, given: dl.reduce((a, o) => a + o.discount, 0), on_shop: dl.reduce((a, o) => a + o.disc_shop, 0), last_at: os.map(o => o.created_at).sort().pop() || null }) })
+        .sort((a, b) => (b.active - a.active) || String(b.created_at).localeCompare(String(a.created_at))));
+    },
+    async saveCoupon(p) {
+      if (!can('shops')) err('للإدارة بس'); await wait();
+      const code = String(p.code || '').trim().toUpperCase() || null, v = Number(p.value) || 0;
+      if (!String(p.title || '').trim()) err('اكتب اسم للكوبون'); if (!['pct', 'amt', 'free'].includes(p.kind)) err('اختار نوع الخصم');
+      if (p.kind === 'pct' && (v < 1 || v > 90)) err('النسبة من 1 لـ 90'); if (p.kind === 'amt' && v < 250) err('المبلغ لازم 250 أو أكثر');
+      if (code && !/^[A-Z0-9]{3,16}$/.test(code)) err('الكود حروف إنكليزي وأرقام، من 3 لـ 16');
+      if (code && db.coupons.some(c => c.code && c.code.toUpperCase() === code && c.id !== p.id)) err('هذا الكود موجود قبل');
+      if (p.starts_at && p.ends_at && new Date(p.ends_at) <= new Date(p.starts_at)) err('تاريخ النهاية لازم بعد البداية');
+      let c = db.coupons.find(x => x.id === p.id), isNew = !c; if (!c) { c = { id: uid(), created_at: now() }; db.coupons.unshift(c) }
+      Object.assign(c, { code, title: String(p.title).trim().slice(0, 60), kind: p.kind, value: p.kind === 'free' ? 0 : v, max_off: p.kind === 'pct' && Number(p.max_off) ? Number(p.max_off) : null, min_order: Math.max(0, Number(p.min_order) || 0),
+        shop_id: p.shop_id || null, shop_type: p.shop_id ? null : (p.shop_type || null), shop_pct: Math.min(100, Math.max(0, Number(p.shop_pct) || 0)), uses_limit: Number(p.uses_limit) || null, per_user: Math.max(1, Number(p.per_user) || 1),
+        first_only: !!p.first_only, for_user: p.for_user || null, listed: p.listed !== false, starts_at: p.starts_at || null, ends_at: p.ends_at || null, active: p.active !== false });
+      audit(c.shop_id, 'coupon', (isNew ? 'كوبون جديد: ' : 'تعديل كوبون: ') + c.title + ' — ' + cpText(c) + (c.code ? ' · الكود ' + c.code : ' · يتطبّق وحده'));
+      save(); return clone(c);
+    },
+    async couponActive(id, on) { if (!can('shops')) err('للإدارة بس'); const c = db.coupons.find(x => x.id === id); if (!c) err('الكوبون مو موجود'); c.active = !!on; audit(c.shop_id, 'coupon', (on ? 'شغّل كوبون: ' : 'وقّف كوبون: ') + c.title); save() },
+    async deleteCoupon(id) { if (!can('shops')) err('للإدارة بس'); const c = db.coupons.find(x => x.id === id); if (!c) return; if (cpUsed(c)) err('هذا الكوبون انستعمل — وقّفه بدل ما تمسحه'); db.coupons = db.coupons.filter(x => x.id !== id); audit(c.shop_id, 'coupon', 'مسح كوبون: ' + c.title); save() },
     async adminCancel(id, reason) { const o = db.orders.find(o => o.id === id); return upd(o, { status: 'cancelled', cancelled_at: now(), reject_reason: reason }) },
     async savePromo(p) { if (p.id) Object.assign(db.promos.find(x => x.id === p.id), p); else db.promos.push(Object.assign({ id: uid(), active: true, sort: 0 }, p)); save() },
     async deletePromo(id) { db.promos = db.promos.filter(p => p.id !== id); save() },

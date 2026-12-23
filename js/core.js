@@ -140,8 +140,11 @@
       return { cats, prods };
     },
     async promos() { return q(sb.from('promos').select('*, shops(name,logo_url,type)').eq('active', true).order('featured', { ascending: false }).order('sort')) },
-    async quote(shopId, items, lat, lng) { return q(sb.rpc('quote_order', { p_shop: shopId, p_items: items, p_lat: lat, p_lng: lng })) },
-    async placeOrder(shopId, items, addr, note, when) { return q(sb.rpc('place_order', { p_shop: shopId, p_items: items, p_address: addr, p_note: note || null, p_when: when || null })) },
+    async quote(shopId, items, lat, lng, code) { return q(sb.rpc('quote_order', { p_shop: shopId, p_items: items, p_lat: lat, p_lng: lng, p_code: code || null })) },
+    async placeOrder(shopId, items, addr, note, when, code) { return q(sb.rpc('place_order', { p_shop: shopId, p_items: items, p_address: addr, p_note: note || null, p_when: when || null, p_code: code || null })) },
+    async myCoupons(shopId) { return q(sb.rpc('my_coupons', { p_shop: shopId || null })) },
+    async search(text) { return q(sb.rpc('search_all', { p_q: text })) },
+    async topProducts(shopId, n) { return q(sb.rpc('top_products', { p_shop: shopId || null, p_limit: n || 12 })) },
     async myOrders() { const u = await Real.session(); return q(sb.from('orders').select('*, shops(name,logo_url), order_items(*)').eq('customer_id', u.id).order('created_at', { ascending: false }).limit(60)) },
     async orderById(id) { return q(sb.from('orders').select('*, shops(name,logo_url,phone,lat,lng), order_items(*), order_asks(*)').eq('id', id).maybeSingle()) },
     async cancelOrder(id) { return q(sb.rpc('customer_cancel', { p_order: id })) },
@@ -163,7 +166,7 @@
       const since = new Date(Date.now() - (days || 2) * 864e5).toISOString();
       return q(sb.from('orders').select('*, order_items(*), order_asks(*)').eq('shop_id', shopId).gte('created_at', since).order('created_at', { ascending: false }));
     },
-    async shopMoneyOrders(shopId) { return q(sb.from('orders').select('id,number,items_total,commission,commission_settled,shop_cash_paid,driver_id,delivered_at,created_at,status').eq('shop_id', shopId).eq('status', 'delivered').order('delivered_at', { ascending: false }).limit(500)) },
+    async shopMoneyOrders(shopId) { return q(sb.from('orders').select('id,number,items_total,discount,disc_shop,shop_cash,coupon_title,commission,commission_settled,shop_cash_paid,driver_id,delivered_at,created_at,status').eq('shop_id', shopId).eq('status', 'delivered').order('delivered_at', { ascending: false }).limit(500)) },
     async respond(id, accept, prep, reason) { return q(sb.rpc('shop_respond', { p_order: id, p_accept: accept, p_prep: prep || null, p_reason: reason || null })) },
     async ready(id) { return q(sb.rpc('shop_ready', { p_order: id })) },
     async confirmCash(shopId, driverId) { return q(sb.rpc('shop_confirm_cash', { p_shop: shopId, p_driver: driverId })) },
@@ -247,6 +250,11 @@
     async copyMenu(from, to) { return q(sb.rpc('admin_copy_menu', { p_from: from, p_to: to })) },
     async broadcast(target, title, body, url, dry) { return q(sb.rpc('admin_broadcast', { p_target: target, p_title: title || '', p_body: body || '', p_url: url || null, p_dry: !!dry })) },
     async broadcasts() { return q(sb.rpc('admin_broadcasts')) },
+    // كوبونات الخصم
+    async adminCoupons() { return q(sb.rpc('admin_coupons')) },
+    async saveCoupon(c) { return q(sb.rpc('admin_coupon_save', { p: c })) },
+    async couponActive(id, on) { return q(sb.rpc('admin_coupon_active', { p_id: id, p_on: on })) },
+    async deleteCoupon(id) { return q(sb.rpc('admin_coupon_hide', { p_id: id })) },
     async pushTest() { return q(sb.rpc('push_test')) },
     async uploadFcmKey(text) {
       const name = 'fcm-' + Date.now() + '.json';

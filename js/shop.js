@@ -70,7 +70,8 @@
       '<div style="filter:drop-shadow(0 10px 20px rgba(15,42,68,.2))"><div style="background:#fff;border-radius:20px 20px 0 0;padding:18px 18px 10px">' +
       (o.order_items || []).map(i => '<div class="row" style="gap:12px;padding:6px 0"><span class="num" style="flex:none;width:40px;height:40px;border-radius:12px;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">' + i.qty + '</span><span class="t grow" style="font-size:22px">' + esc(i.name) + (i.options ? '<span style="display:block;font-size:15px;font-weight:600;color:#0B7F7B;margin-top:2px">' + esc(i.options) + '</span>' : '') + '</span></div>').join('') +
       (o.note ? '<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#FDF6E3;font-weight:600">' + I('chat', 16, '#C2410C') + ' ' + esc(o.note) + '</div>' : '') +
-      '<div class="row between" style="margin-top:12px;padding-top:12px;border-top:2px dashed #ECE6DA"><span class="muted">حساب الأكل</span><b class="t t3">' + money(o.items_total) + '</b></div></div>' + zig + '</div>' +
+      '<div class="row between" style="margin-top:12px;padding-top:12px;border-top:2px dashed #ECE6DA"><span class="muted">حساب الأكل</span><b class="t t3">' + money(o.items_total) + '</b></div>' +
+      (o.disc_shop ? '<div class="row between" style="color:#C2410C"><span>خصم عليك (' + esc(o.coupon_title || 'كوبون') + ')</span><b>−' + money(o.disc_shop) + '</b></div>' : '') + '</div>' + zig + '</div>' +
       '<div><p class="lbl">يجهز خلال</p><div class="row" style="gap:8px" id="pr">' + [10, 15, 20, 30].map(m => '<button class="chip" data-m="' + m + '" style="flex:1;justify-content:center">' + m + ' د</button>').join('') + '</div></div>' +
       '<div style="margin-top:auto">' + A.swipeHTML('اسحب حتى تقبل').replace('class="swipe"', 'class="swipe" style="background:#0F2A44"').replace('color:var(--navy)', 'color:#fff') +
       '<button class="link" id="no" style="display:block;margin:10px auto 0;color:#0F2A44">ما أگدر أسويه</button></div></div>');
@@ -205,7 +206,7 @@
         (a.status === 'pending' && !exp(a) ? '<button type="button" data-ac="' + a.id + '" style="border:0;background:none;color:#C2410C;font-weight:700;padding:6px">إلغاء</button>' : '') + '</div>').join('');
       const itemsBox = o => '<div style="background:#fff;color:var(--navy);border-radius:18px;padding:2px 12px;margin-top:10px">' + (o.order_items || []).map(i => itemLine(o, i)).join('') + addsHTML(o) +
         (editable(o) ? '<button type="button" data-ad="' + o.id + '" class="row" style="border:0;background:none;padding:12px 0;font-weight:700;color:#0B7F7B;gap:6px">' + I('plus', 18, '#0B7F7B', 2.6) + 'ضيف مادة بطلب الزبون</button>' : '') + '</div>' +
-        '<p class="small" style="margin:8px 2px 0;opacity:.8">مبلغ الأكل: <b>' + money(o.items_total) + '</b></p>';
+        '<p class="small" style="margin:8px 2px 0;opacity:.8">مبلغ الأكل: <b>' + money(o.items_total) + '</b>' + (o.disc_shop ? ' · خصم عليك −<b class="num">' + fmt(o.disc_shop) + '</b> · تستلم <b class="num">' + fmt(o.items_total - o.disc_shop) + '</b>' : o.discount ? ' · <span style="color:#0B7F7B">بيه خصم على فرات</span>' : '') + '</p>';
       const card = (o, kind) => {
         const items = itemsBox(o);
         const leftMin = o.accepted_at ? Math.max(0, Math.round((new Date(o.accepted_at).getTime() + (o.prep_minutes || 15) * 6e4 - Date.now()) / 6e4)) : 0;
@@ -433,7 +434,7 @@
       const rows = all.filter(o => new Date(o.delivered_at || o.created_at) >= start);
       const sales = rows.reduce((a, o) => a + o.items_total, 0);
       const owe = all.filter(o => !o.commission_settled).reduce((a, o) => a + o.commission, 0);
-      const byDrv = {}; all.filter(o => !o.shop_cash_paid && o.driver_id).forEach(o => { byDrv[o.driver_id] = byDrv[o.driver_id] || { n: 0, sum: 0 }; byDrv[o.driver_id].n++; byDrv[o.driver_id].sum += o.items_total });
+      const byDrv = {}; all.filter(o => !o.shop_cash_paid && o.driver_id).forEach(o => { byDrv[o.driver_id] = byDrv[o.driver_id] || { n: 0, sum: 0 }; byDrv[o.driver_id].n++; byDrv[o.driver_id].sum += (o.shop_cash != null ? o.shop_cash : o.items_total) });
       const bars = Array.from({ length: 7 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i); const s = all.filter(o => { const x = new Date(o.delivered_at || o.created_at); return x >= d && x < new Date(d.getTime() + 864e5) }).reduce((a, o) => a + o.items_total, 0); return { d, s } });
       const mx = Math.max(1, ...bars.map(b => b.s));
       const root = A.$('#app .page');
@@ -444,7 +445,7 @@
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" class="mt"><div class="tile" style="background:#0F2A44;color:#fff"><span class="small" style="color:#B9CCDB">عليك لفرات (عمولة)</span><b>' + fmt(owe) + '</b><span class="tiny" style="color:#B9CCDB">تدفعها للإدارة</span></div>' +
         '<div class="tile" style="background:#1BB5B0"><span class="small">عند السواق إلك</span><b>' + fmt(Object.values(byDrv).reduce((a, x) => a + x.sum, 0)) + '</b><span class="tiny">فلوس الأكل</span></div></div>' +
         (Object.keys(byDrv).length ? '<h2 class="t t3 mt2">فلوس عند السواق</h2><p class="small muted" style="margin:2px 0 0">من يسلّمك السائق فلوس الأكل، دوس «استلمت»</p><div class="col mt" style="gap:10px">' + Object.entries(byDrv).map(([d, x]) => '<div class="card row"><span class="ico">' + I('moto', 20, '#0B7F7B') + '</span><span class="grow"><b>' + money(x.sum) + '</b><br><span class="small muted"><span class="num">' + x.n + '</span> طلب</span></span><button class="btn sm" data-cash="' + d + '">استلمت</button></div>').join('') + '</div>' : '') +
-        '<h2 class="t t3 mt2">آخر الطلبات</h2><div class="card mt" style="padding:4px 16px">' + (rows.slice(0, 30).map(o => '<div class="row between" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span>طلب <span class="num">' + o.number + '</span><br><span class="tiny muted">' + A.dayLabel(o.delivered_at) + ' ' + A.hm(o.delivered_at) + '</span></span><span style="text-align:left"><b>' + money(o.items_total) + '</b><br><span class="tiny muted">عمولة <span class="num">' + fmt(o.commission) + '</span>' + (o.commission_settled ? ' ✓' : '') + '</span></span></div>').join('') || '<p class="muted small">ماكو طلبات بهاي الفترة</p>') + '</div></div>';
+        '<h2 class="t t3 mt2">آخر الطلبات</h2><div class="card mt" style="padding:4px 16px">' + (rows.slice(0, 30).map(o => '<div class="row between" style="padding:10px 0;border-bottom:1px solid #F0EBE1"><span>طلب <span class="num">' + o.number + '</span><br><span class="tiny muted">' + A.dayLabel(o.delivered_at) + ' ' + A.hm(o.delivered_at) + '</span>' + (o.disc_shop ? '<br><span class="tiny" style="color:#C2410C">خصم عليك −<span class="num">' + fmt(o.disc_shop) + '</span></span>' : '') + '</span><span style="text-align:left"><b>' + money(o.items_total) + '</b><br><span class="tiny muted">عمولة <span class="num">' + fmt(o.commission) + '</span>' + (o.commission_settled ? ' ✓' : '') + '</span></span></div>').join('') || '<p class="muted small">ماكو طلبات بهاي الفترة</p>') + '</div></div>';
       bindOpen(root);
       A.$$('[data-r]', root).forEach(b => b.onclick = () => { range = b.dataset.r; draw() });
       A.$$('[data-cash]', root).forEach(b => b.onclick = async () => {

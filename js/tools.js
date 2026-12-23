@@ -96,8 +96,8 @@
   // ═════════ سجل التعديلات ═════════
   const K_IC = { product: ['menu', '#0B7F7B', '#E3F6F4'], category: ['grid', '#0B7F7B', '#E3F6F4'], menu: ['grid', '#0B7F7B', '#E3F6F4'], shop: ['shop', '#0F2A44', '#E8EEF4'],
     order: ['receipt', '#C2410C', '#FDEEE6'], money: ['wallet', '#8A6A10', '#FBF3D9'], settings: ['gear', '#0F2A44', '#E8EEF4'], broadcast: ['bell', '#8A6A10', '#FBF3D9'],
-    driver: ['moto', '#0F2A44', '#E8EEF4'], person: ['user', '#0F2A44', '#E8EEF4'] };
-  const FILTERS_ADMIN = [['', 'الكل'], ['product,category,menu', 'المنيو'], ['shop', 'المحلات'], ['order', 'الطلبات'], ['money', 'الفلوس'], ['driver', 'السواق'], ['settings,broadcast,person', 'الإعدادات']];
+    driver: ['moto', '#0F2A44', '#E8EEF4'], person: ['user', '#0F2A44', '#E8EEF4'], coupon: ['tag', '#8A6A10', '#FBF3D9'] };
+  const FILTERS_ADMIN = [['', 'الكل'], ['product,category,menu', 'المنيو'], ['shop', 'المحلات'], ['order', 'الطلبات'], ['money', 'الفلوس'], ['driver', 'السواق'], ['coupon', 'الكوبونات'], ['settings,broadcast,person', 'الإعدادات']];
   const FILTERS_SHOP = [['', 'الكل'], ['product,category,menu', 'المنيو'], ['shop', 'المحل'], ['order', 'الطلبات'], ['money', 'الحساب']];
   function logView(root, opts) {
     let kind = '', shop = opts.shop || '', rows = [], more = true, loading = false;
