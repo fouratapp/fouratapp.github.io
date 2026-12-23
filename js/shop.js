@@ -434,6 +434,7 @@
       '<button class="btn" id="sv">احفظ</button>' +
       '<div class="card" style="padding:4px 18px">' +
       '<button class="list-row" id="info" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('shop', 20, '#0B7F7B') + '</span><span class="grow"><b>معلومات المحل</b><br><span class="small muted">الاسم، الشعار، الغلاف</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
+      A.supportRow('sup') +
       '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><span class="grow"><b>اطلب كزبون</b></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><span class="grow"><b>اطلع من الحساب</b></span></button></div></div>', 'shop');
     let prep = s.prep_minutes, days = (s.open_days || []).slice();
@@ -451,6 +452,7 @@
           A.$('#sv2', el).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { name: A.$('#nm', el).value.trim() || s.name, logo_url: d.logo_url, cover_url: d.cover_url }); close(); A.render() } catch (e) { A.fail(e) } };
         });
     };
+    A.bindSupportRow(root, 'sup', 'shop');
     A.$('#cust', root).onclick = () => { A.stopShopWatch(); A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = () => { A.stopShopWatch(); A.logout() };
   });

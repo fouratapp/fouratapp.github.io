@@ -12,8 +12,31 @@
     if (!S.driver) { A.go('/join-driver', true); return null }
     if (S.driver.status !== 'active') { A.go('/pending', true); return null }
     if (S.driver.online) startWatch(); else stopWatch();
+    watchMine();
     return S.driver;
   }
+  // الإدارة عطتك طلب (أو نقلته منك)
+  const mine = new Set();
+  let mineOff = null;
+  function watchMine() {
+    if (mineOff || !S.driver) return;
+    activeTrip().then(t => { if (t) mine.add(t.id) }).catch(() => { });
+    mineOff = A.api.watch('orders', 'driver_id=eq.' + S.driver.id, async p => {
+      const n = p.new || {};
+      if (S.role !== 'driver' || n.driver_id !== S.driver.id || !['accepted', 'ready'].includes(n.status) || mine.has(n.id)) return;
+      mine.add(n.id);
+      if (location.hash.indexOf('/d/trip/' + n.id) >= 0) return;
+      let o = n; try { o = (await A.api.orderById(n.id)) || n } catch (e) { }
+      A.Ring.start();
+      const ov = A.overlay('<div style="min-height:100%;background:#0F2A44;color:#fff;padding:28px 22px calc(28px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;justify-content:center;text-align:center">' +
+        '<span class="pill" style="align-self:center;height:36px;background:#C9A227;color:#0F2A44">🔒 الإدارة عطتك هذا الطلب</span>' +
+        '<p class="small" style="margin:0;color:#B9CCDB">أجرتك</p><p class="t num" style="font-size:72px;line-height:1;color:#1BB5B0;margin:0">' + fmt(o.delivery_fee || 0) + '</p>' +
+        '<p class="t t2" style="margin:0">' + esc(o.shops && o.shops.name || '') + ' <span class="num">#' + (o.number || '') + '</span></p><p class="small" style="margin:0;color:#B9CCDB">وصّل لـ ' + esc(o.addr_label || 'بيت الزبون') + '</p>' +
+        '<button class="btn tq" id="go" style="margin-top:18px">افتح المشوار</button></div>');
+      A.$('#go', ov).onclick = () => { A.Ring.stop(); ov.remove(); A.go('/d/trip/' + n.id) };
+    });
+  }
+  A.stopDriverMine = () => { if (mineOff) mineOff(); mineOff = null };
   async function activeTrip() { const l = await A.api.driverOrders(); return l.find(o => LIVE.includes(o.status)) || null }
 
   // ───────── المشاوير توصل ─────────
@@ -67,7 +90,7 @@
     A.$('#mu', ov).onclick = () => { muted = !muted; if (muted) A.Ring.stop(); else A.Ring.start(); A.$('#mu', ov).innerHTML = I(muted ? 'sound' : 'mute', 22, '#fff') };
     A.$('#no', ov).onclick = () => { skipIt(f.order_id); close(); if (turn) A.api.queuePass(f.order_id).catch(() => { }) };
     A.swipe(A.$('.swipe', ov), async () => {
-      try { await A.api.claim(f.order_id); close(); A.go('/d/trip/' + f.order_id) }
+      try { mine.add(f.order_id); await A.api.claim(f.order_id); close(); A.go('/d/trip/' + f.order_id) }
       catch (e) { skipIt(f.order_id); close(); throw e }
     });
     const un = A.api.watch('order_offers', null, p => { if (p.eventType === 'DELETE' && p.old && p.old.order_id === f.order_id && ringOn === f.order_id) { un(); close(); A.toast('سائق ثاني أخذه') } });
@@ -105,7 +128,7 @@
             : '<div class="empty">' + LOGO(70, '#E3F6F4', '#9FB3C4', '#E3F6F4') + '<p class="t t3">ماكو مشاوير هسه</p><p class="small">من يجي مشوار، الموبايل يرن</p></div>')) + '</div>';
       bindOn(root);
       const on2 = A.$('#on2', root); if (on2) on2.onclick = () => A.$('#on', root).click();
-      A.$$('[data-take]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.claim(b.dataset.take); A.go('/d/trip/' + b.dataset.take) } catch (e) { A.fail(e); draw() } });
+      A.$$('[data-take]', root).forEach(b => b.onclick = async () => { b.disabled = true; mine.add(b.dataset.take); try { await A.api.claim(b.dataset.take); A.go('/d/trip/' + b.dataset.take) } catch (e) { A.fail(e); draw() } });
     };
     A.drvRefresh = () => { if ((location.hash || '').startsWith('#/d/home')) draw().catch(() => { }) };
     await draw();
@@ -120,6 +143,8 @@
     if (!o || o.driver_id !== S.driver.id) { A.toast('المشوار مو إلك', true); return A.go('/d/home', true) }
     let map = null;
     const nav = (lat, lng) => 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+    const moved = setInterval(async () => { try { const n = await A.api.orderById(id); if (!n || n.driver_id !== S.driver.id) { clearInterval(moved); A.toast('الإدارة نقلت هذا الطلب لسائق ثاني', true); A.go('/d/home', true) } } catch (e) { } }, 20000);
+    A.onLeave(() => clearInterval(moved));
     const draw = async () => {
       const sh = o.shops || {};
       const picked = o.status === 'picked', done = o.status === 'delivered';
@@ -221,10 +246,11 @@
       '<div id="lvl"></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + month.length + '</b><br><span class="small muted">توصيلة هذا الشهر</span></div><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + days + '</b><br><span class="small muted">يوم شغل</span></div></div>' +
       '<div class="card"><div class="row">' + I('doc', 20, '#0B7F7B') + '<b class="grow">أوراقي</b><span class="pill tq">كلها تمام</span></div>' + ['الهوية', 'بطاقة السكن', d.vehicle === 'car' ? 'صورة السيارة' : 'صورة الماطور'].map(t => '<div class="row" style="height:40px;border-bottom:1px solid #F0EBE1"><span style="width:26px;height:26px;border-radius:50%;background:#E3F6F4;display:flex;align-items:center;justify-content:center">' + I('check', 14, '#0B7F7B', 3) + '</span><span class="grow">' + t + '</span><span class="small" style="color:#0B7F7B;font-weight:600">مقبولة</span></div>').join('') + '</div>' +
-      '<div class="card" style="padding:4px 18px"><button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">اطلب كزبون</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
+      '<div class="card" style="padding:4px 18px">' + A.supportRow('sup') + '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">اطلب كزبون</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><b class="grow">اطلع من الحساب</b></button></div></div>', 'driver');
     A.$('#on', root).onclick = async () => { try { await A.api.setOnline(!d.online); d.online = !d.online; d.online ? startWatch() : stopWatch(); A.render() } catch (e) { A.fail(e) } };
     A.api.driverStats().then(k => { S.driver.level = k.level; const box = A.$('#lvl', root); if (box) box.innerHTML = levelCard(k) }).catch(() => { });
+    A.bindSupportRow(root, 'sup', 'driver');
     A.$('#cust', root).onclick = () => { stopWatch(); A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = async () => { try { if (d.online) await A.api.setOnline(false) } catch (e) { } stopWatch(); A.logout() };
   });

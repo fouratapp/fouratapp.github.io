@@ -176,7 +176,7 @@
     async adminShopOrders(id) { return q(sb.from('orders').select('id,number,status,items_total,commission,commission_settled,created_at,delivered_at').eq('shop_id', id).order('created_at', { ascending: false }).limit(1000)) },
     async adminOrders(days) {
       const since = new Date(Date.now() - (days || 1) * 864e5).toISOString();
-      return q(sb.from('orders').select('*, shops(name), order_items(*)').gte('created_at', since).order('created_at', { ascending: false }));
+      return q(sb.from('orders').select('*, shops(name), drivers(full_name), order_items(*)').gte('created_at', since).order('created_at', { ascending: false }));
     },
     async adminMoney() { return q(sb.from('orders').select('id,shop_id,driver_id,items_total,delivery_fee,service_fee,commission,commission_settled,service_settled,delivered_at,shops(name)').eq('status', 'delivered').order('delivered_at', { ascending: false }).limit(3000)) },
     async setShop(id, status, sort) { return q(sb.rpc('admin_set_shop', { p_shop: id, p_status: status, p_sort: sort == null ? null : sort })) },
@@ -187,6 +187,26 @@
     async adminCancel(id, reason) { return q(sb.rpc('admin_cancel_order', { p_order: id, p_reason: reason })) },
     async savePromo(p) { return p.id ? q(sb.from('promos').update(p).eq('id', p.id)) : q(sb.from('promos').insert(p)) },
     async deletePromo(id) { return q(sb.from('promos').delete().eq('id', id)) },
+    // ── الإدارة مثل واصل ──
+    async driverBoard() { return q(sb.rpc('admin_driver_board')) },
+    async assignDriver(order, driver) { return q(sb.rpc('admin_assign_driver', { p_order: order, p_driver: driver })) },
+    async adminCustomers(text) { return q(sb.rpc('admin_customers', { p_q: text || null })) },
+    async customerOrders(uid) { return q(sb.from('orders').select('id,number,status,total,created_at,shops(name)').eq('customer_id', uid).order('created_at', { ascending: false }).limit(30)) },
+    async setBlocked(uid, b) { return q(sb.rpc('admin_set_blocked', { p_user: uid, p_blocked: b })) },
+    async adminDues() { return q(sb.rpc('admin_dues')) },
+    async payments() { return q(sb.from('payments').select('*').order('created_at', { ascending: false }).limit(300)) },
+    async adminReport(from, to) { return q(sb.rpc('admin_report', { p_from: from, p_to: to })) },
+    async banners() { return q(sb.from('banners').select('*').order('sort').order('created_at', { ascending: false })) },
+    async saveBanner(b) { return b.id ? q(sb.from('banners').update(b).eq('id', b.id)) : q(sb.from('banners').insert(b)) },
+    async deleteBanner(id) { return q(sb.from('banners').delete().eq('id', id)) },
+    async team() { return q(sb.rpc('admin_team')) },
+    async teamSet(phone, perms) { return q(sb.rpc('admin_team_set', { p_phone: phone, p_perms: perms })) },
+    async teamRemove(uid) { return q(sb.rpc('admin_team_remove', { p_user: uid })) },
+    async supportMine() { const u = await Real.session(); return q(sb.from('support_msgs').select('*').eq('user_id', u.id).order('created_at').limit(300)) },
+    async supportAll() { return q(sb.from('support_msgs').select('*, profiles(name,phone)').order('created_at', { ascending: false }).limit(1000)) },
+    async supportThread(uid) { return q(sb.from('support_msgs').select('*').eq('user_id', uid).order('created_at').limit(300)) },
+    async supportSend(body, role, uid) { return q(sb.rpc('support_send', { p_body: body, p_role: role || 'customer', p_user: uid || null })) },
+    async supportRead(uid) { return q(sb.rpc('support_read', { p_user: uid || null })) },
     async signed(path) { if (!path) return ''; if (/^https?:/.test(path)) return path; const b = path.split(':')[0], p = path.slice(b.length + 1); const r = await sb.storage.from(b).createSignedUrl(p, 3600); return r.data ? r.data.signedUrl : '' },
     async upload(bucket, blob) {
       const u = await Real.session();
@@ -374,12 +394,20 @@
     customer: [['/home', 'home', 'الرئيسية'], ['/offers', 'tag', 'العروض'], ['/cart', 'cart', 'السلة'], ['/orders', 'receipt', 'الطلبات'], ['/account', 'user', 'حسابي']],
     shop: [['/s/orders', 'receipt', 'الطلبات'], ['/s/menu', 'menu', 'المنيو'], ['/s/money', 'wallet', 'الحساب'], ['/s/settings', 'gear', 'الإعدادات']],
     driver: [['/d/home', 'scooter', 'الطلبات'], ['/d/money', 'wallet', 'أرباحي'], ['/d/account', 'user', 'حسابي']],
-    admin: [['/a/home', 'home', 'الرئيسية'], ['/a/orders', 'receipt', 'الطلبات'], ['/a/people', 'people', 'الناس'], ['/a/money', 'wallet', 'الفلوس'], ['/a/settings', 'gear', 'المزيد']]
+    admin: [['/a/home', 'home', 'الرئيسية'], ['/a/orders', 'receipt', 'الطلبات'], ['/a/drivers', 'moto', 'السواق'], ['/a/people', 'people', 'الناس'], ['/a/money', 'wallet', 'الفلوس'], ['/a/settings', 'gear', 'المزيد']]
   };
+  // الفريق: المؤسس كل شي، والموظف بس صلاحياته
+  const isOwner = () => !!(S.profile && S.profile.is_admin);
+  const perms = () => (S.profile && S.profile.staff_perms) || [];
+  const can = p => isOwner() || perms().includes(p);
+  const isStaff = () => isOwner() || perms().length > 0;
+  const NAV_NEED = { '/a/orders': ['orders', 'money'], '/a/drivers': ['drivers'], '/a/people': ['shops', 'orders'], '/a/money': ['money'] };
+  const canPath = p => !NAV_NEED[p] || NAV_NEED[p].some(can);
   function nav(key) {
     const role = (key || '').split(':')[0] || S.role;
-    const items = NAVS[role] || NAVS.customer; const cur = (location.hash || '').slice(1);
-    const badge = { '/cart': cartCount() };
+    let items = NAVS[role] || NAVS.customer; const cur = (location.hash || '').slice(1);
+    if (role === 'admin') items = items.filter(([p]) => canPath(p));
+    const badge = { '/cart': cartCount(), '/a/settings': S.supUnread || 0 };
     return '<nav class="nav" aria-label="القائمة">' + items.map(([p, ic, t]) => {
       const on = cur === p || cur.startsWith(p + '/');
       return '<button type="button" data-go="' + p + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '><span class="nb">' +
@@ -519,6 +547,6 @@
   window.App = {
     S, MOCK, api: Real, $, $$, esc, fmt, money, store, toast, fail, errMsg, hm, dayLabel, distM, km, STATUS, TYPES, TYPE_ICON,
     normPhone, showPhone, Ring, makeMap, loadLeaflet, myLocation, sheet, ask, overlay, swipe, swipeHTML, route, go, render, view,
-    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, cartQtyOf, optUnit, hasOpts, itemName, optionSheet, pickProduct, liveItems, LEVELS, levelPill, offerTurn, uploadPhoto, pickPhoto, shrink, loadMe, start
+    onLeave, home, setRole, cartCount, cartAdd, cartClear, cartSave, cartQtyOf, optUnit, hasOpts, itemName, optionSheet, pickProduct, liveItems, LEVELS, levelPill, offerTurn, isOwner, can, isStaff, canPath, uploadPhoto, pickPhoto, shrink, loadMe, start
   };
 })();

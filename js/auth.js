@@ -8,7 +8,7 @@
   A.afterLogin = async function () {
     await A.loadMe();
     const r = S.role;
-    if (r === 'admin' && S.profile && S.profile.is_admin) return A.go('/a/home', true);
+    if (r === 'admin' && A.isStaff()) return A.go('/a/home', true);
     if (r === 'shop') {
       S.shop = await A.api.myShop();
       if (!S.shop) return A.go('/join-shop', true);
@@ -28,7 +28,7 @@
   A.logout = async function () {
     if (!(await A.ask('تطلع من الحساب؟', '', 'إي، اطلع', true))) return;
     try { await A.api.signOut() } catch (e) { }
-    try { A.stopShopWatch && A.stopShopWatch(); A.stopDriverWatch && A.stopDriverWatch(); A.Ring && A.Ring.stop && A.Ring.stop() } catch (e) { }
+    try { A.stopShopWatch && A.stopShopWatch(); A.stopDriverWatch && A.stopDriverWatch(); A.stopDriverMine && A.stopDriverMine(); A.Ring && A.Ring.stop && A.Ring.stop() } catch (e) { }
     A.$$('.ring').forEach(x => x.remove());
     S.user = S.profile = S.shop = S.driver = null; S.address = null; A.store.del('address'); A.cartClear();
     A.go('/login', true);

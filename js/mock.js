@@ -41,7 +41,8 @@
     return db;
   }
   let db; try { db = JSON.parse(localStorage.getItem(K)) || seed() } catch (e) { db = seed() }
-  db.order_asks = db.order_asks || [];
+  db.order_asks = db.order_asks || []; db.banners = db.banners || []; db.payments = db.payments || []; db.support = db.support || []; db.payNo = db.payNo || 0;
+  db.profiles.forEach(p => { p.staff_perms = p.staff_perms || [] });
   const save = () => { try { localStorage.setItem(K, JSON.stringify(db)) } catch (e) { } };
   save();
   const subs = [];
@@ -56,7 +57,9 @@
   const err = m => { throw new Error(m) };
   const wait = (ms) => new Promise(r => setTimeout(r, ms || 120));
   const clone = o => JSON.parse(JSON.stringify(o));
-  const isAdmin = () => !!(me() && me().is_admin);
+  const isOwner = () => !!(me() && me().is_admin);
+  const can = p => !!(me() && !me().blocked && (me().is_admin || (me().staff_perms || []).includes(p)));
+  const isAdmin = () => !!(me() && (me().is_admin || (me().staff_perms || []).length));
   const ownsShop = id => !!db.shops.find(s => s.id === id && s.owner_id === db.session);
   const activeDriver = () => !!db.drivers.find(d => d.id === db.session && d.status === 'active');
   function dist(a, b, c, d) { return App.distM(a, b, c, d) }
@@ -267,12 +270,88 @@
     async adminShops() { if (!isAdmin()) err('للإدارة بس'); return clone(db.shops) },
     async adminDrivers() { if (!isAdmin()) err('للإدارة بس'); return db.drivers.map(d => Object.assign(clone(d), { profiles: clone(db.profiles.find(p => p.id === d.id) || {}) })) },
     async adminShopOrders(id) { if (!isAdmin()) err('للإدارة بس'); return clone(db.orders.filter(o => o.shop_id === id)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) },
-    async adminOrders() { if (!isAdmin()) err('للإدارة بس'); return db.orders.map(withItems) },
+    async adminOrders() { if (!isAdmin()) err('للإدارة بس'); return db.orders.map(withItems).map(o => Object.assign(o, { drivers: o.driver_id ? { full_name: (db.drivers.find(d => d.id === o.driver_id) || {}).full_name } : null })) },
     async adminMoney() { return db.orders.filter(o => o.status === 'delivered').map(o => Object.assign(clone(o), { shops: { name: (db.shops.find(s => s.id === o.shop_id) || {}).name } })) },
     async setShop(id, status, sort) { if (!isAdmin()) err('للإدارة بس'); const s = db.shops.find(s => s.id === id); s.status = status; if (sort != null) s.sort = sort; if (status !== 'active') s.is_open = false; save(); return clone(s) },
     async setDriver(id, status, deposit) { if (!isAdmin()) err('للإدارة بس'); const d = db.drivers.find(d => d.id === id); d.status = status; if (deposit != null) d.deposit_paid = deposit; if (status !== 'active') d.online = false; save(); return clone(d) },
-    async settleShop(id) { let n = 0; db.orders.forEach(o => { if (o.shop_id === id && o.status === 'delivered' && !o.commission_settled) { o.commission_settled = true; n++ } }); save(); return n },
-    async settleDriver(id) { let n = 0; db.orders.forEach(o => { if (o.driver_id === id && o.status === 'delivered' && !o.service_settled) { o.service_settled = true; n++ } }); save(); return n },
+    async settleShop(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.shop_id === id && o.status === 'delivered' && !o.commission_settled) { o.commission_settled = true; n++; a += o.commission } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'shop', party_id: id, party_name: (db.shops.find(s => s.id === id) || {}).name, kind: 'commission', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
+    async settleDriver(id) { if (!can('money')) err('للإدارة بس'); let n = 0, a = 0; db.orders.forEach(o => { if (o.driver_id === id && o.status === 'delivered' && !o.service_settled) { o.service_settled = true; n++; a += o.service_fee } }); if (n) db.payments.unshift({ id: uid(), no: ++db.payNo, party: 'driver', party_id: id, party_name: (db.drivers.find(d => d.id === id) || {}).full_name, kind: 'service', amount: a, orders_n: n, by_user: db.session, by_name: me().name, created_at: now() }); save(); return n },
+    // ── الإدارة مثل واصل ──
+    async driverBoard() {
+      if (!can('drivers') && !can('orders')) err('للإدارة بس');
+      const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+      return db.drivers.map(d => {
+        const p = db.profiles.find(x => x.id === d.id) || {}, mine = db.orders.filter(o => o.driver_id === d.id);
+        const del = mine.filter(o => o.status === 'delivered'), td = del.filter(o => new Date(o.delivered_at) >= d0);
+        const rt = mine.filter(o => o.driver_rating && o.driver_rate_reason !== 'shop').slice(-29);
+        const tr = mine.find(o => ['accepted', 'ready', 'picked'].includes(o.status));
+        return { id: d.id, name: d.full_name, phone: p.phone, vehicle: d.vehicle, status: d.status, online: d.online, last_seen: d.last_seen || (d.online ? now() : null), last_lat: d.last_lat, last_lng: d.last_lng, level: d.level || 'bronze', photo_url: d.photo_url, created_at: d.created_at, deposit_paid: d.deposit_paid, blocked: !!p.blocked,
+          today: td.length, today_fees: td.reduce((a, o) => a + o.delivery_fee, 0), owes: del.filter(o => !o.service_settled).reduce((a, o) => a + o.service_fee, 0), total: del.length,
+          rating: rt.length ? Math.round(rt.reduce((a, o) => a + o.driver_rating, 0) / rt.length * 10) / 10 : null,
+          trip: tr ? { id: tr.id, number: tr.number, status: tr.status, shop: (db.shops.find(s => s.id === tr.shop_id) || {}).name, addr: tr.addr_label, at: tr.assigned_at } : null };
+      });
+    },
+    async assignDriver(oid, did) {
+      if (!can('orders') && !can('drivers')) err('للإدارة بس');
+      const d = db.drivers.find(x => x.id === did); if (!d || d.status !== 'active') err('السائق مو مفعّل');
+      if (db.orders.some(o => o.driver_id === did && o.id !== oid && ['accepted', 'ready', 'picked'].includes(o.status))) err('هذا السائق عنده مشوار هسه');
+      const o = db.orders.find(o => o.id === oid && ['accepted', 'ready'].includes(o.status)); if (!o) err('ما يصير: لازم المحل قابل الطلب، والسائق بعده ما استلمه');
+      return upd(o, { driver_id: did, assigned_at: now() });
+    },
+    async adminCustomers(text) {
+      if (!can('orders')) err('للإدارة بس');
+      const q = (text || '').trim().replace(/^0/, '');
+      return db.profiles.filter(p => !q || (p.name || '').includes(q) || (p.phone || '').includes(q)).map(p => {
+        const os = db.orders.filter(o => o.customer_id === p.id), del = os.filter(o => o.status === 'delivered');
+        return { id: p.id, name: p.name, phone: p.phone, blocked: p.blocked, created_at: p.created_at, is_admin: p.is_admin, staff: (p.staff_perms || []).length > 0, has_shop: db.shops.some(s => s.owner_id === p.id), is_driver: db.drivers.some(d => d.id === p.id), orders: os.length, delivered: del.length, spent: del.reduce((a, o) => a + o.total, 0), last_order: os.map(o => o.created_at).sort().pop() || null };
+      }).sort((a, b) => String(b.last_order || '').localeCompare(String(a.last_order || '')));
+    },
+    async customerOrders(id) { if (!isAdmin()) err('للإدارة بس'); return clone(db.orders.filter(o => o.customer_id === id).map(o => Object.assign({}, o, { shops: { name: (db.shops.find(s => s.id === o.shop_id) || {}).name } }))).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) },
+    async setBlocked(id, b) { if (!can('orders')) err('للإدارة بس'); const p = db.profiles.find(x => x.id === id); if (p && !p.is_admin && (isOwner() || !(p.staff_perms || []).length)) p.blocked = b; save() },
+    async adminDues() {
+      if (!can('money')) err('للإدارة بس');
+      const del = db.orders.filter(o => o.status === 'delivered'), m0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      const grp = (f, key, amt, info) => { const g = {}; del.filter(f).forEach(o => { const k = o[key]; g[k] = g[k] || Object.assign({ id: k, amount: 0, n: 0, oldest: o.delivered_at }, info(k)); g[k].amount += o[amt]; g[k].n++; if (o.delivered_at < g[k].oldest) g[k].oldest = o.delivered_at }); return Object.values(g).sort((a, b) => String(a.oldest).localeCompare(String(b.oldest))) };
+      const pm = db.payments.filter(x => new Date(x.created_at) >= m0), em = del.filter(o => new Date(o.delivered_at) >= m0);
+      return { shops: grp(o => !o.commission_settled && o.commission > 0, 'shop_id', 'commission', k => { const s = db.shops.find(x => x.id === k) || {}; return { name: s.name, phone: s.phone } }),
+        drivers: grp(o => !o.service_settled && o.driver_id && o.service_fee > 0, 'driver_id', 'service_fee', k => ({ name: (db.drivers.find(x => x.id === k) || {}).full_name, phone: (db.profiles.find(x => x.id === k) || {}).phone })),
+        paid_month: { commission: pm.filter(x => x.kind === 'commission').reduce((a, x) => a + x.amount, 0), service: pm.filter(x => x.kind === 'service').reduce((a, x) => a + x.amount, 0) },
+        earned_month: { commission: em.reduce((a, o) => a + o.commission, 0), service: em.reduce((a, o) => a + o.service_fee, 0), orders: em.length } };
+    },
+    async payments() { if (!can('money')) err('للإدارة بس'); return clone(db.payments) },
+    async adminReport(from, to) {
+      if (!can('money')) err('للإدارة بس');
+      const os = db.orders.filter(o => o.created_at >= from && o.created_at < to), dl = os.filter(o => o.status === 'delivered'), sum = (l, k) => l.reduce((a, o) => a + (o[k] || 0), 0);
+      const days = {}; os.forEach(o => { const d = o.created_at.slice(0, 10); days[d] = days[d] || { d, orders: 0, sales: 0 }; days[d].orders++; if (o.status === 'delivered') days[d].sales += o.items_total });
+      const shops = {}; os.forEach(o => { const s = shops[o.shop_id] = shops[o.shop_id] || { id: o.shop_id, name: (db.shops.find(x => x.id === o.shop_id) || {}).name, orders: 0, delivered: 0, cancelled: 0, sales: 0, commission: 0 }; s.orders++; if (o.status === 'delivered') { s.delivered++; s.sales += o.items_total; s.commission += o.commission } if (['cancelled', 'rejected'].includes(o.status)) s.cancelled++ });
+      const drv = {}; os.filter(o => o.driver_id).forEach(o => { const d = drv[o.driver_id] = drv[o.driver_id] || { id: o.driver_id, name: (db.drivers.find(x => x.id === o.driver_id) || {}).full_name, delivered: 0, fees: 0, r: [] }; if (o.status === 'delivered') { d.delivered++; d.fees += o.delivery_fee } if (o.driver_rating) d.r.push(o.driver_rating) });
+      return { totals: { orders: os.length, delivered: dl.length, cancelled: os.filter(o => ['cancelled', 'rejected'].includes(o.status)).length, sales: sum(dl, 'items_total'), commission: sum(dl, 'commission'), service: sum(dl, 'service_fee'), delivery: sum(dl, 'delivery_fee'), customers: new Set(os.map(o => o.customer_id)).size },
+        days: Object.values(days).sort((a, b) => a.d.localeCompare(b.d)), shops: Object.values(shops).sort((a, b) => b.sales - a.sales || b.orders - a.orders),
+        drivers: Object.values(drv).map(d => ({ id: d.id, name: d.name, delivered: d.delivered, fees: d.fees, rating: d.r.length ? Math.round(d.r.reduce((a, x) => a + x, 0) / d.r.length * 10) / 10 : null })).sort((a, b) => b.delivered - a.delivered) };
+    },
+    async banners() { return clone(db.banners.filter(b => b.visible || can('shops'))).sort((a, b) => a.sort - b.sort) },
+    async saveBanner(b) { if (!can('shops')) err('للإدارة بس'); if (b.link_type === 'url' && !/^https:\/\//.test(b.link || '')) err('الرابط لازم يبدي بـ https://'); if (b.id) Object.assign(db.banners.find(x => x.id === b.id), b); else db.banners.push(Object.assign({ id: uid(), sort: 0, visible: true, created_at: now() }, b)); save() },
+    async deleteBanner(id) { if (!can('shops')) err('للإدارة بس'); db.banners = db.banners.filter(b => b.id !== id); save() },
+    async team() { if (!isOwner()) err('للمؤسس بس'); return db.profiles.filter(p => !p.is_admin && (p.staff_perms || []).length).map(p => ({ id: p.id, name: p.name, phone: p.phone, perms: p.staff_perms, blocked: p.blocked })) },
+    async teamSet(phone, perms) {
+      if (!isOwner()) err('للمؤسس بس');
+      const ph = String(phone || '').replace(/\D/g, '').replace(/^(00)?964/, '').replace(/^0/, ''); if (ph.length !== 10) err('الرقم غلط');
+      const p = db.profiles.find(x => x.phone === '964' + ph); if (!p) err('هذا الرقم ما دخل لفرات بعد — خلّيه يدخل مرة وحدة أول'); if (p.is_admin) err('هذا حساب المؤسس');
+      const P = [...new Set(perms || [])].filter(x => ['orders', 'shops', 'drivers', 'money'].includes(x)); if (!P.length) err('اختار صلاحية وحدة على الأقل');
+      p.staff_perms = P; save(); return { id: p.id, name: p.name, phone: p.phone, perms: P };
+    },
+    async teamRemove(id) { if (!isOwner()) err('للمؤسس بس'); const p = db.profiles.find(x => x.id === id); if (p && !p.is_admin) p.staff_perms = []; save() },
+    async supportMine() { return clone(db.support.filter(m => m.user_id === db.session)) },
+    async supportAll() { if (!can('orders')) err('للإدارة بس'); return clone(db.support.slice().reverse().map(m => Object.assign({}, m, { profiles: (p => ({ name: p.name, phone: p.phone }))(db.profiles.find(p => p.id === m.user_id) || {}) }))) },
+    async supportThread(id) { if (!can('orders')) err('للإدارة بس'); return clone(db.support.filter(m => m.user_id === id)) },
+    async supportSend(body, role, to) {
+      body = String(body || '').trim().slice(0, 1000); if (!body) err('اكتب رسالتك');
+      let m;
+      if (!to || to === db.session) m = { id: uid(), user_id: db.session, role: ['shop', 'driver'].includes(role) ? role : 'customer', from_staff: false, sender: db.session, sender_name: me().name, body, created_at: now(), read_at: null };
+      else { if (!can('orders')) err('للإدارة بس'); const last = db.support.filter(x => x.user_id === to).pop(); m = { id: uid(), user_id: to, role: last ? last.role : 'customer', from_staff: true, sender: db.session, sender_name: me().name, body, created_at: now(), read_at: null }; db.support.forEach(x => { if (x.user_id === to && !x.from_staff && !x.read_at) x.read_at = now() }) }
+      db.support.push(m); save(); emit('support_msgs', m, 'INSERT'); return clone(m);
+    },
+    async supportRead(to) { db.support.forEach(x => { if (!to || to === db.session ? (x.user_id === db.session && x.from_staff) : (x.user_id === to && !x.from_staff)) { if (!x.read_at) x.read_at = now() } }); save() },
     async setSetting(k, v) { db.settings[k] = v; save() },
     async adminCancel(id, reason) { const o = db.orders.find(o => o.id === id); return upd(o, { status: 'cancelled', cancelled_at: now(), reject_reason: reason }) },
     async savePromo(p) { if (p.id) Object.assign(db.promos.find(x => x.id === p.id), p); else db.promos.push(Object.assign({ id: uid(), active: true, sort: 0 }, p)); save() },

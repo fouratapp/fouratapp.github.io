@@ -27,7 +27,7 @@
     if (S.role !== 'customer') A.setRole('customer');
     A.view('<div class="pad" style="padding-top:16px"><div class="skel" style="height:48px"></div><div class="skel mt" style="height:52px"></div><div class="skel mt" style="height:168px"></div></div>', 'customer');
     const addr = await ensureAddress();
-    const [shops, promos] = await Promise.all([A.api.shops(), A.api.promos().catch(() => [])]);
+    const [shops, promos, banners] = await Promise.all([A.api.shops(), A.api.promos().catch(() => []), A.api.banners().catch(() => [])]);
     let cat = A.store.get('homeCat', 'all'), qtxt = '', root = null;
     const card = s => {
       const rt = rating(s), open = isOpenNow(s);
@@ -51,10 +51,15 @@
       '<a href="#/orders" class="ico" style="width:48px;height:48px;border-radius:16px" aria-label="طلباتي">' + I('receipt', 24, '#0B7F7B') + '</a></div>' +
       '<label class="field" style="height:52px;border-radius:18px">' + I('search', 22, '#4A5F74') + '<input id="q" type="search" placeholder="ابحث عن محل"></label></div>' +
       '<div class="scroll-x" style="gap:12px;padding-top:16px;padding-bottom:4px">' + CATS.map(([k, t, ic]) => '<button type="button" data-cat="' + k + '" style="flex:none;width:72px;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600"><span style="width:72px;height:72px;border-radius:22px;background:#0F2A44;display:flex;align-items:center;justify-content:center">' + I(ic, 30, '#fff') + '</span>' + t + '</button>').join('') + '</div>' +
+      (banners.length ? '<div class="pad mt"><div id="bn" style="display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:26px">' + banners.map(b => {
+        const inner = '<span style="position:absolute;inset:0;background:#0F2A44 url(\'' + esc(b.image_url) + '\') center/cover"></span>' + (b.title || b.sub ? '<span style="position:absolute;inset:auto 0 0 0;padding:16px 18px;background:linear-gradient(transparent,rgba(15,42,68,.86));text-align:right">' + (b.title ? '<b class="t" style="display:block;font-size:22px">' + esc(b.title) + '</b>' : '') + (b.sub ? '<span class="small" style="color:#CFEFEC">' + esc(b.sub) + '</span>' : '') + '</span>' : '');
+        const st = 'flex:none;width:100%;aspect-ratio:2/1;scroll-snap-align:center;border-radius:26px;position:relative;overflow:hidden;display:block;color:#fff;text-decoration:none;border:0;padding:0';
+        return b.link_type === 'shop' ? '<a href="#/shop/' + esc(b.link) + '" style="' + st + '">' + inner + '</a>' : b.link_type === 'url' ? '<a href="' + esc(b.link) + '" target="_blank" rel="noopener" style="' + st + '">' + inner + '</a>' : b.link_type === 'type' ? '<button type="button" data-btype="' + esc(b.link) + '" style="' + st + '">' + inner + '</button>' : '<div style="' + st + '">' + inner + '</div>';
+      }).join('') + '</div>' + (banners.length > 1 ? '<div class="row" style="justify-content:center;gap:6px;margin-top:8px">' + banners.map((b, i) => '<span data-bd="' + i + '" style="width:' + (i ? 7 : 18) + 'px;height:7px;border-radius:9px;background:' + (i ? '#CFD8DF' : '#1BB5B0') + ';transition:all .2s"></span>').join('') + '</div>' : '') + '</div>' :
       '<div class="pad mt"><div style="position:relative;overflow:hidden;height:150px;border-radius:26px;background:#0F2A44;padding:22px;display:flex;flex-direction:column;justify-content:center;gap:10px;color:#fff">' +
       '<div class="watermark" style="left:-40px;top:-30px;opacity:.14">' + LOGO(190, '#1BB5B0', '#1BB5B0', '#1BB5B0') + '</div>' +
       (feat ? '<p class="t" style="font-size:24px;position:relative">' + esc(feat.badge) + ' · ' + esc(feat.shops && feat.shops.name || '') + '</p><p class="small" style="margin:0;color:#CFEFEC;position:relative">' + esc(feat.line || '') + '</p><a href="#/shop/' + feat.shop_id + '" class="btn tq sm" style="position:relative;align-self:flex-start;height:38px;border-radius:999px;text-decoration:none">اطلب هسه ' + I('fwd', 16, '#0F2A44', 2.4) + '</a>'
-        : '<p class="t" style="font-size:24px;position:relative">مسواگ البيت كله هنا</p><p class="small" style="margin:0;color:#CFEFEC;position:relative">من محلات عانة، لباب بيتك</p>') + '</div></div>' +
+        : '<p class="t" style="font-size:24px;position:relative">مسواگ البيت كله هنا</p><p class="small" style="margin:0;color:#CFEFEC;position:relative">من محلات عانة، لباب بيتك</p>') + '</div></div>') +
       (promos.length ? '<div style="margin-top:20px;padding:18px 0 18px;background:var(--mint);border-radius:30px 30px 0 0"><div class="pad row between"><div><h2 class="t t2">عروض الأسبوع</h2><p class="small" style="margin:0;color:#2B4257">خصومات من محلات عانة</p></div><a href="#/offers" class="ico" style="background:#fff;border-radius:999px" aria-label="كل العروض">' + I('chev', 20, '#0F2A44', 2.4) + '</a></div>' +
         '<div class="scroll-x" style="gap:12px;margin-top:12px">' + promos.map(p => '<a href="#/shop/' + p.shop_id + '" class="row" style="flex:none;width:280px;height:96px;border-radius:22px;background:#fff;padding:8px;text-decoration:none;color:inherit">' + logoBox(p.shops || {}, 80, 16) + '<span class="grow"><span class="pill navy" style="color:#1BB5B0">' + esc(p.badge) + '</span><span class="t" style="display:block;font-size:17px;margin-top:4px">' + esc(p.shops && p.shops.name || '') + '</span><span class="tiny muted">' + esc(p.line || '') + '</span></span></a>').join('') + '</div></div>' : '') +
       '<div class="pad" style="padding:18px 20px 20px;' + (promos.length ? 'background:var(--mint);' : '') + '"><h2 class="t t2">كل المحلات</h2><div id="list" class="col" style="gap:12px;margin-top:12px"></div></div>', 'customer');
@@ -62,6 +67,15 @@
     A.$$('[data-cat]', root).forEach(b => b.onclick = () => { cat = b.dataset.cat; A.store.set('homeCat', cat); draw() });
     R('#q').oninput = e => { qtxt = e.target.value.trim(); draw() };
     R('#addr').onclick = () => addressSheet().then(() => A.render());
+    A.$$('[data-btype]', root).forEach(b => b.onclick = () => { cat = b.dataset.btype; A.store.set('homeCat', cat); draw(); const l = A.$('#list', root); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }) });
+    const bn = R('#bn');
+    if (bn && banners.length > 1) {
+      const idx = () => Math.round(Math.abs(bn.scrollLeft) / bn.clientWidth);
+      const dots = () => { const k = idx(); A.$$('[data-bd]', root).forEach((d, i) => { d.style.width = i === k ? '18px' : '7px'; d.style.background = i === k ? '#1BB5B0' : '#CFD8DF' }) };
+      bn.addEventListener('scroll', () => dots(), { passive: true });
+      const t = setInterval(() => { if (!document.body.contains(bn)) return clearInterval(t); const k = (idx() + 1) % banners.length; const w = bn.clientWidth + 12; bn.scrollTo({ left: (getComputedStyle(bn).direction === 'rtl' ? -1 : 1) * k * w, behavior: 'smooth' }) }, 4500);
+      A.onLeave(() => clearInterval(t));
+    }
     draw();
   });
 
@@ -394,7 +408,8 @@
       '<span style="width:68px;height:68px;border-radius:50%;background:#1BB5B0;border:3px solid #fff;display:flex;align-items:center;justify-content:center;color:#0F2A44" class="t t1">' + esc((p.name || 'ف').trim()[0]) + '</span>' +
       '<span><span class="t t2" style="display:block">' + esc(p.name || '') + '</span><span class="num muted" style="direction:ltr">' + esc(A.showPhone(p.phone)) + '</span></span></div></div>' +
       '<div class="pad overlap"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="text-align:center"><b class="t" style="font-size:28px">' + orders.length + '</b><br><span class="small muted">طلب</span></div><div class="card" style="text-align:center"><b class="t" style="font-size:28px">' + ads.length + '</b><br><span class="small muted">عنوان</span></div></div>' +
-      '<div class="card mt" style="padding:4px 18px">' + row('pin', 'عناويني', 'r-ad') + row('edit', 'غيّر اسمك', 'r-nm') + row('info', 'الشروط والخصوصية', 'r-tr') + (p.is_admin ? row('gear', 'لوحة الإدارة', 'r-adm') : '') + '</div>' +
+      (A.isStaff() ? '<button class="card row mt" id="r-adm" style="width:100%;border:0;text-align:right;background:#0F2A44;color:#fff;gap:12px"><span class="ico" style="background:#1BB5B0">' + I('lock', 20, '#0F2A44') + '</span><span class="grow"><b>' + (p.is_admin ? 'لوحة الإدارة' : 'لوحة الفريق') + '</b><br><span class="small" style="color:#B9CCDB">' + (p.is_admin ? 'المؤسس — كل الصلاحيات' : esc(A.permTxt ? A.permTxt(p.staff_perms) : '')) + '</span></span>' + I('chev', 18, '#1BB5B0', 2.4) + '</button>' : '') +
+      '<div class="card mt" style="padding:4px 18px">' + row('pin', 'عناويني', 'r-ad') + row('edit', 'غيّر اسمك', 'r-nm') + A.supportRow('r-sup') + row('info', 'الشروط والخصوصية', 'r-tr') + '</div>' +
       '<div class="card mt" style="padding:4px 18px">' + row('shop', 'عندك محل؟ سجّله بفرات', 'r-sh') + row('moto', 'تريد تصير سائق؟', 'r-dr') + row('out', 'اطلع من الحساب', 'r-out', true) + '</div>' +
       '<p class="tiny muted" style="text-align:center;margin-top:16px">فرات <span class="num">' + window.FOURAT.VERSION + '</span></p></div>';
     const R = id => A.$('#' + id);
@@ -402,6 +417,7 @@
     R('r-nm').onclick = () => A.sheet('<h2 class="t t2">اسمك</h2><label class="field mt">' + I('user', 20, '#0B7F7B') + '<input id="nn" value="' + esc(p.name || '') + '"></label><button class="btn mt" id="sv">احفظ</button>', (e, c) => { A.$('#sv', e).onclick = async () => { const v = A.$('#nn', e).value.trim(); if (v.length < 2) return; try { await A.api.setName(v); await A.loadMe(); c(); A.render() } catch (x) { A.fail(x) } } });
     R('r-tr').onclick = () => A.go('/terms');
     if (R('r-adm')) R('r-adm').onclick = () => { A.setRole('admin'); A.go('/a/home') };
+    A.bindSupportRow(A.$('#app'), 'r-sup', 'customer');
     R('r-sh').onclick = () => { A.setRole('shop'); A.afterLogin() };
     R('r-dr').onclick = () => { A.setRole('driver'); A.afterLogin() };
     R('r-out').onclick = () => A.logout();
