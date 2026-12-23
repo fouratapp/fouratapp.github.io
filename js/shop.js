@@ -461,7 +461,7 @@
     const s = S.shop, PM = S.shopPerm || {};
     const rowBtn = (id, ic, t, sub, extra) => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I(ic, 20, '#0B7F7B') + '</span><span class="grow"><b>' + t + '</b>' + (sub ? '<br><span class="small muted">' + sub + '</span>' : '') + '</span>' + (extra || I('chev', 18, '#9FB3C4', 2.4)) + '</button>';
     const tail = '<div class="card" style="padding:4px 18px">' +
-      (PM.manager ? rowBtn('info', 'shop', 'معلومات المحل', 'الاسم، الشعار، الغلاف') + rowBtn('stf', 'people', 'الموظفين', 'ضيف موظف، وحدد شنو يگدر يسوي') : '') +
+      (PM.manager ? rowBtn('info', 'shop', 'معلومات المحل', 'الاسم، الشعار، الغلاف') + rowBtn('stf', 'people', 'الموظفين', 'ضيف موظف، وحدد شنو يگدر يسوي') + rowBtn('lg', 'doc', 'سجل التعديلات', 'منو غيّر سعر أو خلّص أكلة، وشوكت') : '') +
       ((S.shopList || []).length > 1 ? rowBtn('sw', 'grid', 'بدّل المحل', (S.shopList || []).length + ' محلات') : '') +
       A.supportRow('sup') +
       rowBtn('cust', 'bag', PM.owner ? 'اطلب كزبون' : 'رجوع للتطبيق', '') +
@@ -516,6 +516,7 @@
         });
     };
     A.$('#stf', root).onclick = () => A.go('/s/staff');
+    A.$('#lg', root).onclick = () => A.go('/s/log');
     bindTail(root);
   });
   function bindTail(root) {

@@ -128,7 +128,7 @@
         '<h2 class="t t3 mt2">معلومات المحل</h2><div class="card mt" style="padding:2px 16px">' +
         row('user', 'صاحب المحل', esc(s.owner_name || '—')) +
         row('phone', 'الهاتف', ph ? '<span class="num" dir="ltr">' + esc(ph) + '</span>' : '—') +
-        row('clock', 'الدوام', s.open_time ? t12(s.open_time) + ' إلى ' + t12(s.close_time) : '—') +
+        row('clock', 'الدوام', s.open_time ? t12(s.open_time) + ' إلى ' + t12(s.close_time) + (s.open2 && s.close2 ? '<br>و ' + t12(s.open2) + ' إلى ' + t12(s.close2) : '') : '—') +
         row('check', 'الأيام', (s.open_days || []).length === 7 ? 'كل يوم' : ((s.open_days || []).slice().sort().map(d => DAY_T[d]).join(' ') || '—')) +
         row('fork', 'وقت التجهيز', '<span class="num">' + (s.prep_minutes || 15) + '</span> دقيقة') +
         row('target', 'هسه', s.is_open ? '<span style="color:#0B7F7B">مفتوح</span>' : '<span style="color:#C2410C">مسدود</span>') +
@@ -137,12 +137,14 @@
         '<div class="col mt" style="gap:8px">' + (s.status === 'pending' ? '<button class="btn" data-s="active">وافق وفعّل المحل</button><button class="btn ghost" data-s="rejected">ارفض</button>'
           : s.status === 'active' ? '<button class="btn red" data-s="suspended">أوقف المحل</button>' : '<button class="btn" data-s="active">فعّل المحل</button>') + '</div>' +
         '<h2 class="t t3 mt2 row between"><span>المنيو</span><span class="small muted"><span class="num">' + prods.length + '</span> أكلة' + (na ? ' · <span class="num">' + na + '</span> خلصان' : '') + '</span></h2>' +
+        (prods.length && A.can('shops') ? '<button class="btn ghost sm mt" id="cpm" style="width:auto">' + I('grid', 16, '#0B7F7B') + 'انسخ المنيو لمحل ثاني</button>' : '') +
         (prods.length ? groups.filter(g => g[1].length).map(([cn, ps]) => '<p class="lbl mt" style="font-weight:700;color:var(--navy)">' + esc(cn) + ' <span class="muted num">' + ps.length + '</span></p><div class="card" style="padding:2px 14px">' +
           ps.map(p => '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);' + (p.available === false ? 'opacity:.5' : '') + '"><span class="photo" style="width:52px;height:52px;border-radius:14px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 20, '#0B7F7B')) + '</span>' +
             '<span class="grow"><b>' + esc(p.name) + '</b>' + (p.description ? '<br><span class="tiny muted">' + esc(String(p.description).slice(0, 70)) + '</span>' : '') + (p.available === false ? '<br><span class="tiny" style="color:#C2410C">خلصان</span>' : '') + '</span><b class="num" style="white-space:nowrap">' + fmt(p.price) + '</b></div>').join('') + '</div>').join('')
           : '<div class="card mt" style="text-align:center"><p class="muted">صاحب المحل بعده ما ضاف المنيو</p></div>') +
         '</div>';
       A.$('#x', box).onclick = close;
+      const cp = A.$('#cpm', box); if (cp) cp.onclick = async () => { const all = await A.api.adminShops().catch(() => []); A.copyMenuSheet(s, all, () => onChange && onChange()) };
       A.$('#so', box).onchange = async e => { try { await A.api.setShop(s.id, s.status, Number(e.target.value) || 0); A.toast('انحفظ الترتيب'); onChange && onChange() } catch (er) { A.fail(er) } };
       A.$$('[data-s]', box).forEach(b => b.onclick = async () => {
         const to = b.dataset.s;
@@ -196,7 +198,7 @@
     const st = S.settings;
     const num = (k, label, unit, mul) => '<label class="row" style="padding:8px 0;border-bottom:1px solid #F0EBE1"><span class="grow">' + label + '</span><span class="field" style="height:44px;width:130px"><input data-k="' + k + '" data-mul="' + (mul || 1) + '" type="number" inputmode="decimal" value="' + (Number(st[k] == null ? (k === 'pay_days' ? 7 : 0) : st[k]) * (mul || 1)) + '" style="text-align:center"><span class="small muted">' + unit + '</span></span></label>';
     const item = (href, ic, t, sub, badge) => '<a href="#' + href + '" class="list-row" style="text-decoration:none;color:inherit;border-bottom:1px solid #F0EBE1"><span class="ico">' + I(ic, 20, '#0B7F7B') + '</span><span class="grow"><b>' + t + '</b><br><span class="tiny muted">' + sub + '</span></span>' + (badge ? '<span class="pill tq"><span class="num">' + badge + '</span></span>' : '') + I('chev', 18, '#9FB3C4', 2.4) + '</a>';
-    const menu = [A.can('orders') ? item('/a/support', 'chat', 'الدعم', 'رسايل المحلات والسواق والزبائن', S.supUnread) : '', A.can('money') ? item('/a/reports', 'chart', 'التقارير', 'الطلبات والمبيعات لكل محل وسائق') : '', A.can('shops') ? item('/a/banners', 'grid', 'البانرات', 'صور الرئيسية للزبائن') : '', A.can('drivers') ? item('/a/shifts', 'clock', 'شفتات السواق', 'الأوقات والحجوزات — الذهبي يحجز أول') : '', own ? item('/a/team', 'people', 'الفريق', 'ناس يساعدوك بصلاحيات') : ''].join('');
+    const menu = [A.can('orders') ? item('/a/support', 'chat', 'الدعم', 'رسايل المحلات والسواق والزبائن', S.supUnread) : '', A.can('money') ? item('/a/reports', 'chart', 'التقارير', 'الطلبات والمبيعات لكل محل وسائق') : '', A.can('shops') ? item('/a/banners', 'grid', 'البانرات', 'صور الرئيسية للزبائن') : '', A.can('drivers') ? item('/a/shifts', 'clock', 'شفتات السواق', 'الأوقات والحجوزات — الذهبي يحجز أول') : '', A.can('shops') ? item('/a/broadcast', 'bell', 'إشعار للزبائن', 'عرض أو خبر يوصل لكل الموبايلات') : '', own ? item('/a/log', 'doc', 'سجل التعديلات', 'منو غيّر سعر أو خلّص أكلة، وشوكت') : '', own ? item('/a/team', 'people', 'الفريق', 'ناس يساعدوك بصلاحيات') : ''].join('');
     const root = A.view(head('المزيد', '<p class="small muted" style="position:relative;margin:8px 0 0">' + (own ? 'المؤسس — كل الصلاحيات' : 'فريق — ' + esc(A.permTxt ? A.permTxt(S.profile.staff_perms) : '')) + '</p>') + '<div class="pad">' +
       (menu ? '<div class="card mt" style="padding:4px 18px">' + menu + '</div>' : '') +
       (own ? '<div id="pushbox"></div>' : A.push.card('pe', 'حتى توصلك رسايل الدعم على هذا الموبايل')) +

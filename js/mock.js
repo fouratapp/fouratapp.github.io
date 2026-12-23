@@ -61,6 +61,10 @@
   const wait = (ms) => new Promise(r => setTimeout(r, ms || 120));
   const clone = o => JSON.parse(JSON.stringify(o));
   const isOwner = () => !!(me() && me().is_admin);
+  const fmtN = n => Number(n || 0).toLocaleString('en-US');
+  db.audit = db.audit || []; db.broadcasts = db.broadcasts || []; db.auditNo = db.auditNo || 0;
+  const audit = (shop, kind, summary) => { const u = me(); if (!u) return; const role = u.is_admin ? 'الإدارة' : shop && db.shops.find(x => x.id === shop && x.owner_id === u.id) ? 'صاحب المحل' : shop && db.shop_staff && db.shop_staff.find(x => x.shop_id === shop && x.user_id === u.id) ? 'موظف المحل' : '';
+    db.audit.unshift({ id: ++db.auditNo, at: now(), actor_name: u.name || u.phone, actor_role: role, shop_id: shop || null, kind, summary }); db.audit = db.audit.slice(0, 500) };
   const can = p => !!(me() && !me().blocked && (me().is_admin || (me().staff_perms || []).includes(p)));
   const isAdmin = () => !!(me() && (me().is_admin || (me().staff_perms || []).length));
   const staffOf = id => db.shop_staff.find(x => x.shop_id === id && x.user_id === db.session && x.active);
@@ -237,7 +241,7 @@
     async contacts(id) { const o = db.orders.find(o => o.id === id); const s = db.shops.find(s => s.id === o.shop_id); const d = db.drivers.find(d => d.id === o.driver_id); const dp = d && db.profiles.find(p => p.id === d.id); return { shop_name: s.name, shop_phone: s.phone, shop_lat: s.lat, shop_lng: s.lng, driver_name: d && d.full_name, driver_vehicle: d && d.vehicle, driver_phone: dp && dp.phone, driver_lat: d && d.last_lat, driver_lng: d && d.last_lng } },
     async myShop() { const s = db.shops.find(s => s.owner_id === db.session); return s ? clone(s) : null },
     async createShop(d) { const s = Object.assign({ id: uid(), owner_id: db.session, status: 'pending', is_open: false, prep_minutes: 15, open_time: '10:00', close_time: '23:00', open_days: [0, 1, 2, 3, 4, 5, 6], sort: 0, rating_sum: 0, rating_count: 0, created_at: now() }, d, { status: 'pending' }); db.shops.push(s); save(); return clone(s) },
-    async updateShop(id, patch) { const s = db.shops.find(s => s.id === id); if (!ownsShop(id)) err('مو محلك'); ['status', 'sort', 'owner_id'].forEach(k => delete patch[k]); Object.assign(s, patch); save(); return clone(s) },
+    async updateShop(id, patch) { const s = db.shops.find(s => s.id === id); if (!ownsShop(id)) err('مو محلك'); if ('is_open' in patch && patch.is_open !== s.is_open) audit(id, 'shop', patch.is_open ? 'فتح المحل' : 'سدّ المحل'); if ('open_time' in patch && (patch.open_time !== s.open_time || patch.close_time !== s.close_time || (patch.open2 || null) !== (s.open2 || null))) audit(id, 'shop', 'غيّر الدوام'); ['status', 'sort', 'owner_id'].forEach(k => delete patch[k]); Object.assign(s, patch); save(); return clone(s) },
     async shopOrders(shopId) { return db.orders.filter(o => o.shop_id === shopId).map(withItems) },
     async shopMoneyOrders(shopId) { return clone(db.orders.filter(o => o.shop_id === shopId && o.status === 'delivered')) },
     async respond(id, accept, prep, reason) {
@@ -249,8 +253,8 @@
     async confirmCash(shopId, driverId) { let n = 0; db.orders.forEach(o => { if (o.shop_id === shopId && o.driver_id === driverId && o.status === 'delivered' && !o.shop_cash_paid) { o.shop_cash_paid = true; o.shop_cash_at = now(); n++ } }); save(); return n },
     async saveCategory(c) { if (c.id) { Object.assign(db.categories.find(x => x.id === c.id), c) } else { c = Object.assign({ id: uid(), sort: 0 }, c); db.categories.push(c) } save(); return clone(c) },
     async deleteCategory(id) { db.categories = db.categories.filter(c => c.id !== id); db.products.forEach(p => { if (p.category_id === id) p.category_id = null }); save() },
-    async saveProduct(p) { { const ex = p.id && db.products.find(x => x.id === p.id), sid = ex ? ex.shop_id : p.shop_id; if (!shopCan(sid, ex ? 'menu' : 'price')) err('ما عندك صلاحية'); if (ex && !shopCan(sid, 'price') && (Number(p.price) !== Number(ex.price) || JSON.stringify(p.options || []) !== JSON.stringify(ex.options || []))) err('ما عندك صلاحية تغيّر الأسعار') } p = cleanOpts(Object.assign({}, p)); delete p._k; if (p.was_price && (p.was_price <= p.price || (p.options || []).some(g => g.t === 'size'))) p.was_price = null; if (p.id) { Object.assign(db.products.find(x => x.id === p.id), p) } else { p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now() }, p); db.products.push(p) } save(); return clone(p) },
-    async setAvailable(id, v) { db.products.find(p => p.id === id).available = v; save() },
+    async saveProduct(p) { { const ex = p.id && db.products.find(x => x.id === p.id), sid = ex ? ex.shop_id : p.shop_id; if (!shopCan(sid, ex ? 'menu' : 'price')) err('ما عندك صلاحية'); if (ex && !shopCan(sid, 'price') && (Number(p.price) !== Number(ex.price) || JSON.stringify(p.options || []) !== JSON.stringify(ex.options || []))) err('ما عندك صلاحية تغيّر الأسعار'); if (ex && Number(p.price) !== Number(ex.price)) audit(sid, 'product', 'غيّر سعر «' + ex.name + '» من ' + fmtN(ex.price) + ' إلى ' + fmtN(p.price)); if (!ex) audit(sid, 'product', 'ضاف «' + p.name + '» بسعر ' + fmtN(p.price)) } p = cleanOpts(Object.assign({}, p)); delete p._k; if (p.was_price && (p.was_price <= p.price || (p.options || []).some(g => g.t === 'size'))) p.was_price = null; if (p.id) { Object.assign(db.products.find(x => x.id === p.id), p) } else { p = Object.assign({ id: uid(), sort: 0, available: true, created_at: now() }, p); db.products.push(p) } save(); return clone(p) },
+    async setAvailable(id, v) { const p = db.products.find(p => p.id === id); if (p.available !== v) audit(p.shop_id, 'product', (v ? 'رجّع «' + p.name + '» متوفر' : 'خلّص «' + p.name + '»')); p.available = v; save() },
     async deleteProduct(id) { db.products = db.products.filter(p => p.id !== id); save() },
     async myDriver() { const d = db.drivers.find(d => d.id === db.session); return d ? clone(d) : null },
     async createDriver(d) { const r = Object.assign({ id: db.session, created_at: now() }, d, { status: 'pending', deposit_paid: false, online: false }); db.drivers.push(r); save(); return clone(r) },
@@ -364,7 +368,30 @@
       db.support.push(m); save(); emit('support_msgs', m, 'INSERT'); return clone(m);
     },
     async supportRead(to) { db.support.forEach(x => { if (!to || to === db.session ? (x.user_id === db.session && x.from_staff) : (x.user_id === to && !x.from_staff)) { if (!x.read_at) x.read_at = now() } }); save() },
-    async setSetting(k, v) { db.settings[k] = v; save() },
+    async setSetting(k, v) { if (JSON.stringify(db.settings[k]) !== JSON.stringify(v)) audit(null, 'settings', 'غيّر ' + k + ' إلى ' + JSON.stringify(v)); db.settings[k] = v; save() },
+    async auditList(shop, kind, before) {
+      if (!shop && !isOwner()) err('للمؤسس بس'); if (shop && !(ownsShop(shop) || isOwner())) err('لصاحب المحل والمدير بس');
+      const ks = kind ? kind.split(',') : null;
+      return clone(db.audit.filter(a => (!shop || a.shop_id === shop) && (!ks || ks.includes(a.kind)) && (!before || a.id < before)).slice(0, 60)
+        .map(a => Object.assign({}, a, { shop_name: (db.shops.find(x => x.id === a.shop_id) || {}).name, actor_name: !isOwner() && a.actor_role === 'الإدارة' ? 'إدارة فرات' : a.actor_name, actor_role: !isOwner() && a.actor_role === 'الإدارة' ? '' : a.actor_role }))) },
+    async copyMenu(from, to) {
+      if (!isAdmin()) err('للإدارة بس'); if (from === to) err('اختار محل ثاني');
+      const F = db.shops.find(x => x.id === from), T = db.shops.find(x => x.id === to); let pc = 0, cc = 0, sk = 0;
+      db.categories.filter(c => c.shop_id === from).forEach(c => {
+        let nc = db.categories.find(x => x.shop_id === to && x.name === c.name); if (!nc) { nc = { id: uid(), shop_id: to, name: c.name, sort: c.sort }; db.categories.push(nc); cc++ }
+        db.products.filter(p => p.shop_id === from && p.category_id === c.id).forEach(p => { if (db.products.some(x => x.shop_id === to && x.name === p.name)) { sk++; return } db.products.push(Object.assign(clone(p), { id: uid(), shop_id: to, category_id: nc.id })); pc++ });
+      });
+      if (pc + cc) audit(to, 'menu', 'نسخ المنيو من «' + F.name + '» إلى «' + T.name + '»: ' + pc + ' أكلة'); save();
+      return { products: pc, cats: cc, skipped: sk };
+    },
+    async broadcast(target, title, body, url, dry) {
+      if (!isAdmin()) err('للإدارة بس'); const n = { customers: 3, drivers: 1, shops: 2, all: 5 }[target] || 0;
+      if (dry) return { n }; if ((title || '').trim().length < 2) err('اكتب عنوان الإشعار');
+      if (db.broadcasts[0] && Date.now() - new Date(db.broadcasts[0].at) < 12e4) err('هسه انرسل إشعار — انتظر دقيقتين');
+      db.broadcasts.unshift({ id: db.broadcasts.length + 1, at: now(), by_name: me().name, target, title, body, url, sent_n: n, ok_n: n });
+      audit(null, 'broadcast', 'دز إشعار «' + title + '» لـ ' + n); save(); return { n };
+    },
+    async broadcasts() { return clone(db.broadcasts) },
     async adminCancel(id, reason) { const o = db.orders.find(o => o.id === id); return upd(o, { status: 'cancelled', cancelled_at: now(), reject_reason: reason }) },
     async savePromo(p) { if (p.id) Object.assign(db.promos.find(x => x.id === p.id), p); else db.promos.push(Object.assign({ id: uid(), active: true, sort: 0 }, p)); save() },
     async deletePromo(id) { db.promos = db.promos.filter(p => p.id !== id); save() },

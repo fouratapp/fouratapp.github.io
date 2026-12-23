@@ -224,6 +224,11 @@
     async slotDelete(id) { return q(sb.rpc('shift_slot_delete', { p_id: id })) },
     // ── الإشعارات ──
     async pushStatus() { return q(sb.rpc('push_status')) },
+    // سجل التعديلات، نسخ المنيو، إشعار للزبائن
+    async auditList(shop, kind, before) { return q(sb.rpc('audit_list', { p_shop: shop || null, p_kind: kind || null, p_before: before || null, p_limit: 60 })) },
+    async copyMenu(from, to) { return q(sb.rpc('admin_copy_menu', { p_from: from, p_to: to })) },
+    async broadcast(target, title, body, url, dry) { return q(sb.rpc('admin_broadcast', { p_target: target, p_title: title || '', p_body: body || '', p_url: url || null, p_dry: !!dry })) },
+    async broadcasts() { return q(sb.rpc('admin_broadcasts')) },
     async pushTest() { return q(sb.rpc('push_test')) },
     async uploadFcmKey(text) {
       const name = 'fcm-' + Date.now() + '.json';
