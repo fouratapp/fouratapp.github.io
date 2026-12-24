@@ -1,6 +1,6 @@
 // فرات — الدخول والتسجيل
 (function () {
-  // الدخول بالجيميل (FOURAT.AUTH = 'email'): من 1.16.0 جيميل + كلمة مرور؛ حساب جديد = اسم + رقم + جيميل + كلمة، والجيميل يتأكّد برمز مرة وحدة.
+  // الدخول بالإيميل (FOURAT.AUTH = 'email'): من 1.16.0 إيميل + كلمة مرور؛ حساب جديد = اسم + رقم + إيميل + كلمة، والإيميل يتأكّد برمز مرة وحدة.
   // فحوصات المتصفح (?mock=1 بدون &email=1) تبقى تدخل بالرقم مثل قبل.
   const F = window.FOURAT || {};
   const TEST = /[?&]mock=1/.test(location.search) && !/[?&]email=1/.test(location.search);
@@ -98,7 +98,7 @@
           '<label class="field mt" style="height:60px;border-radius:20px">' + I('user', 20, '#0B7F7B') + '<input id="snm" autocomplete="name" placeholder="اسمك" aria-label="اسمك" style="font-size:18px"></label>' +
           phoneField().replace('id="pn"', 'id="spn"') + '<p class="tiny muted" style="margin:6px 6px 0">رقم موبايلك ضروري — المحل والسائق يتصلون بيك عليه</p></div>' +
         '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px">' + I('chat', 20, '#0B7F7B') +
-        '<input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com" aria-label="الجيميل" style="font-size:18px;font-weight:600"></label>' +
+        '<input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@email.com" aria-label="الإيميل" style="font-size:18px;font-weight:600"></label>' +
         '<label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="epw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye2" class="icon-btn" aria-label="اظهر كلمة المرور" style="width:40px;height:40px;background:none">' + I('info', 18, '#7D8E9E') + '</button></label>' +
         '<div class="row between" id="fgw" style="padding:8px 4px 0"><span></span><button type="button" id="fgt" class="link" style="background:none;border:0;font-size:14px">نسيت كلمة المرور؟</button></div>'
       : '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px;padding:0 8px 0 16px"><span style="height:44px;padding:0 12px;border-radius:14px;background:#fff;display:flex;align-items:center;font-weight:600">+964</span>' +
@@ -108,11 +108,11 @@
       '<button class="btn mt" id="send" style="height:60px;border-radius:20px"><span id="sendT">' + (EMAIL ? 'ادخل' : NO_OTP ? 'ادخل' : 'أرسل الرمز على الواتساب') + '</span> ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
       (EMAIL ? '<button type="button" id="swm" class="btn ghost mt" style="height:54px;border-radius:20px">ما عندك حساب؟ <b style="color:#0B7F7B">سجّل هسه</b></button>' : '') +
       '<p class="tiny muted" style="text-align:center;margin:12px 0 0">من تدخل، يعني موافق على <a href="#/terms">الشروط</a> و<a href="#/privacy">الخصوصية</a></p>' +
-      (A.MOCK && EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">نسخة تجربة: «سجّل هسه» بأي جيميل وكلمة مرور، والرمز <b class="num">123456</b><br>والرقم: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق</p>' : '') +
+      (A.MOCK && EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">نسخة تجربة: «سجّل هسه» بأي إيميل وكلمة مرور، والرمز <b class="num">123456</b><br>والرقم: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق</p>' : '') +
       (A.MOCK && !EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">' + (window.MockAPI && MockAPI.PREVIEW_PW ? 'نسخة تجربة: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق<br>كلمة المرور لكلهم: <b class="num">123456</b>' : 'وضع التجربة: اكتب أي رقم وادخل') + '</p>' : '') + '</div>', false);
     A.$$('.rt', el).forEach(b => b.onclick = () => { role = b.dataset.r; A.$$('.rt', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))) });
     if (EMAIL) {
-      // الدخول: جيميل + كلمة مرور. حساب جديد: اسم + رقم + جيميل + كلمة مرور، والجيميل يتأكّد برمز مرة وحدة
+      // الدخول: إيميل + كلمة مرور. حساب جديد: اسم + رقم + إيميل + كلمة مرور، والإيميل يتأكّد برمز مرة وحدة
       const em = A.$('#em', el), pw = A.$('#epw', el), sendE = A.$('#send', el);
       let mode = sessionStorage.getItem('fourat.signMode') === 'new' ? 'new' : 'in';
       em.value = A.store.get('lastEmail', '');
@@ -124,20 +124,20 @@
         pw.autocomplete = mode === 'new' ? 'new-password' : 'current-password';
         A.$('#swm', el).innerHTML = mode === 'new' ? 'عندك حساب؟ <b style="color:#0B7F7B">ادخل</b>' : 'ما عندك حساب؟ <b style="color:#0B7F7B">سجّل هسه</b>';
         el.querySelector('h1').textContent = mode === 'new' ? 'حساب جديد' : 'هلا بيك';
-        el.querySelector('h1 + p').textContent = mode === 'new' ? 'اختار انت منو، واكتب معلوماتك' : 'اختار انت منو، وادخل بجيميلك';
+        el.querySelector('h1 + p').textContent = mode === 'new' ? 'اختار انت منو، واكتب معلوماتك' : 'اختار انت منو، وادخل بإيميلك';
       };
       paint();
       A.$('#swm', el).onclick = () => { mode = mode === 'new' ? 'in' : 'new'; sessionStorage.setItem('fourat.signMode', mode); paint() };
       A.$('#eye2', el).onclick = () => { pw.type = pw.type === 'password' ? 'text' : 'password' };
-      const mailOk = () => { const m = em.value.trim().toLowerCase().replace(/\s+/g, ''); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(m)) { A.toast('اكتب الجيميل صحيح، مثل ali@gmail.com', true); return null } return m };
+      const mailOk = () => { const m = em.value.trim().toLowerCase().replace(/\s+/g, ''); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(m)) { A.toast('اكتب الإيميل صحيح، مثل ali@gmail.com أو ali@icloud.com', true); return null } return m };
       const toCode = (m, kind) => {
         sessionStorage.setItem('fourat.mailFor', m); sessionStorage.setItem('fourat.mailKind', kind); sessionStorage.setItem('fourat.codeAt', String(Date.now()));
         A.setRole(role); A.store.set('lastEmail', m); A.go('/mail-code');
       };
-      // نسيت كلمة المرور (أو حساب قديم بلا كلمة): رمز على الجيميل ← يختار كلمة جديدة
+      // نسيت كلمة المرور (أو حساب قديم بلا كلمة): رمز على الإيميل ← يختار كلمة جديدة
       A.$('#fgt', el).onclick = async () => {
         const m = mailOk(); if (!m) return;
-        if (!(await A.ask('ندزلك رمز على الجيميل؟', m + '\nبعدها تختار كلمة مرور جديدة', 'إي، دز'))) return;
+        if (!(await A.ask('ندزلك رمز على الإيميل؟', m + '\nبعدها تختار كلمة مرور جديدة', 'إي، دز'))) return;
         try { const r = await A.api.emailCode(m, false); if (r && r.test_code) A.toast('رمز التجربة: ' + r.test_code); toCode(m, 'reset') } catch (e) { A.fail(e) }
       };
       const goE = async () => {
@@ -210,7 +210,7 @@
     const el = A.view('<div class="hdr-navy" style="padding-bottom:30px;text-align:center"><div style="display:flex;justify-content:center;margin-top:10px">' + LOGO(64, '#1BB5B0', '#fff', '#1BB5B0') + '</div>' +
       '<h1 class="t t1" style="margin:12px 0 4px">اختار كلمة مرور</h1><p class="muted" style="margin:0">حتى محد يگدر يدخل بحسابك غيرك</p></div>' +
       '<div class="pad col" style="gap:12px;margin-top:18px">' +
-      '<div class="card flat row" style="gap:10px"><span style="font-size:22px">🔒</span><span class="small">كل مرة تدخل لفرات، تكتب ' + (EMAIL ? 'جيميلك' : 'رقمك') + ' وهاي الكلمة. <b>احفظها زين</b>.</span></div>' +
+      '<div class="card flat row" style="gap:10px"><span style="font-size:22px">🔒</span><span class="small">كل مرة تدخل لفرات، تكتب ' + (EMAIL ? 'إيميلك' : 'رقمك') + ' وهاي الكلمة. <b>احفظها زين</b>.</span></div>' +
       '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أو أكثر)" style="font-size:18px"></label>' +
       '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية" style="font-size:18px"></label>' +
       '<label class="row small" style="gap:8px"><input type="checkbox" id="sh"> اظهر الكلمة</label>' +
@@ -356,7 +356,7 @@
       '<input id="pn" type="tel" inputmode="numeric" autocomplete="tel" data-ph="964" placeholder="770 000 0000" aria-label="رقم الموبايل" value="' + esc(v ? A.showPhone(v).slice(1) : '') + '" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>';
   }
 
-  // ───────── رمز الجيميل ─────────
+  // ───────── رمز الإيميل ─────────
   A.route('/mail-code', () => {
     const mail = sessionStorage.getItem('fourat.mailFor');
     if (!mail) return A.go('/login', true);
@@ -376,7 +376,7 @@
       '<div style="padding:16px"><button class="icon-btn glass" id="bk" aria-label="رجوع">' + I('back', 20, '#fff', 2.6) + '</button></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px 24px;position:relative">' +
       '<span style="width:72px;height:72px;border-radius:24px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;font-size:36px">✉️</span>' +
-      '<div style="text-align:center"><h1 class="t" style="font-size:30px">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'أكّد جيميلك' : 'اكتب الرمز') + '</h1><p style="margin:6px 0 0;color:#B9CCDB">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'مرة وحدة بس — بعدها تدخل بكلمة المرور<br>' : '') + 'دزينا رمز على الجيميل<br><b dir="ltr" style="color:#fff;word-break:break-all">' + esc(mail) + '</b></p></div>' +
+      '<div style="text-align:center"><h1 class="t" style="font-size:30px">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'أكّد إيميلك' : 'اكتب الرمز') + '</h1><p style="margin:6px 0 0;color:#B9CCDB">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'مرة وحدة بس — بعدها تدخل بكلمة المرور<br>' : '') + 'دزينا رمز على الإيميل<br><b dir="ltr" style="color:#fff;word-break:break-all">' + esc(mail) + '</b></p></div>' +
       '<div style="position:relative;margin-top:8px"><div id="bx" dir="ltr" style="display:grid;grid-template-columns:repeat(' + OTP_LEN + ',' + W + 'px);gap:8px">' + boxes() + '</div>' +
       // خانة حقيقية شفافة فوك المربعات: حتى يگدر يدوس مطوّل ويلصق، والكيبورد يقترح الرمز
       '<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="' + OTP_LEN + '" aria-label="الرمز" style="position:absolute;inset:0;width:100%;height:100%;opacity:.01;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;text-align:center"></div>' +
@@ -416,14 +416,14 @@
       redraw(); if (code.length === OTP_LEN) verify();
     };
     A.$$('[data-k]', el).forEach(b => b.onclick = () => press(b.dataset.k));
-    // لصق الرمز من الجيميل
+    // لصق الرمز من الإيميل
     const onKey = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del') };
     const take = t => { t = String(t || '').replace(/\D/g, '').slice(0, OTP_LEN); if (!t || busy) return false; code = t; redraw(); if (code.length === OTP_LEN) verify(); return true };
     const onPaste = e => { if (take((e.clipboardData || window.clipboardData).getData('text'))) e.preventDefault() };
     otp.addEventListener('input', () => { if (!take(otp.value)) { code = otp.value.replace(/\D/g, '').slice(0, OTP_LEN); redraw() } });
     otp.addEventListener('keydown', e => e.stopPropagation());
     A.$('#pst', el).onclick = async () => {
-      try { const t = await navigator.clipboard.readText(); if (take(t)) return; A.toast('ما لگيت رمز بالنسخ — انسخ الرمز من الجيميل أول', true) }
+      try { const t = await navigator.clipboard.readText(); if (take(t)) return; A.toast('ما لگيت رمز بالنسخ — انسخ الرمز من الإيميل أول', true) }
       catch (e) { otp.focus(); A.toast('دوس مطوّل على المربعات واختار «لصق»') }
     };
     document.addEventListener('keydown', onKey); document.addEventListener('paste', onPaste);
@@ -441,7 +441,7 @@
     tick(); const t = setInterval(tick, 1000); A.onLeave(() => clearInterval(t));
   }, { public: true });
 
-  // ───────── رقم الموبايل: بعد أول دخول بالجيميل ─────────
+  // ───────── رقم الموبايل: بعد أول دخول بالإيميل ─────────
   A.route('/phone', () => {
     if (!S.user) return A.go('/login', true);
     if (S.profile && S.profile.phone) return A.afterLogin();
@@ -623,7 +623,7 @@
   };
   A.route('/terms', legal('الشروط', 'فرات تطبيق يوصل الأكل والمسواگ من محلات عانة لبيتك. من تستعمل فرات، يعني موافق على هاي الشروط.',
     sec('شنو يسوي فرات', 'فرات يربط بين الزبون والمحل والسائق. المحل هو اللي يبيع ويجهّز الطلب، والسائق يوصله، وفرات ينظّم الطلب والحساب. الخدمة بس داخل عانة وحواليها القريبة.') +
-    sec('حسابك', [EMAIL ? 'تدخل بالجيميل مالتك وكلمة مرور تختارها. أول مرة (وإذا نسيت كلمة المرور) يوصلك رمز على الجيميل. لا تنطي كلمة المرور أو الرمز لأي أحد، ولا حتى للي يگول هو من فرات.' : 'تسجّل برقم موبايلك، وتختار كلمة مرور. لا تنطي كلمة مرورك لأي أحد.', 'المعلومات اللي تكتبها (الاسم، رقم الموبايل، العنوان، العلامة القريبة) لازم تكون صحيحة حتى يوصلك الطلب.', EMAIL ? 'إذا تغيّر رقمك، غيّره من حسابك.' : 'إذا نسيت كلمة المرور، احجي ويّانا ونصفّرها إلك.', 'فرات يگدر يوقف أي حساب يستعمل التطبيق بغش أو يأذي غيره.']) +
+    sec('حسابك', [EMAIL ? 'تدخل بالإيميل مالتك وكلمة مرور تختارها. أول مرة (وإذا نسيت كلمة المرور) يوصلك رمز على الإيميل. لا تنطي كلمة المرور أو الرمز لأي أحد، ولا حتى للي يگول هو من فرات.' : 'تسجّل برقم موبايلك، وتختار كلمة مرور. لا تنطي كلمة مرورك لأي أحد.', 'المعلومات اللي تكتبها (الاسم، رقم الموبايل، العنوان، العلامة القريبة) لازم تكون صحيحة حتى يوصلك الطلب.', EMAIL ? 'إذا تغيّر رقمك، غيّره من حسابك.' : 'إذا نسيت كلمة المرور، احجي ويّانا ونصفّرها إلك.', 'فرات يگدر يوقف أي حساب يستعمل التطبيق بغش أو يأذي غيره.']) +
     sec('الطلب والسعر', ['السعر اللي يطلع بالسلة قبل ما تأكد هو اللي تدفعه: سعر الأكل + أجرة التوصيل + رسوم الخدمة.', 'أجرة التوصيل تعتمد على بعد بيتك، وتطلعلك قبل التأكيد.', 'الدفع كاش للسائق من يوصلك.', 'تگدر تحجز طلب لوقت يكون المحل مفتوح بيه، لحد يومين.']) +
     sec('التغيير والإلغاء', ['تگدر تلغي الطلب ببلاش قبل ما يقبله المحل.', 'إذا خلصت مادة بالمحل، يسألك المحل: تاخذ بديل، لو تشيلها. وإذا المحل يريد يضيف شي، ما ينضاف إلا بموافقتك.', 'الحساب ينعاد تلقائياً على أي تغيير، والسائق يشوف المبلغ الجديد.', 'إذا المحل ما گدر ياخذ الطلب، ينلغى وما تدفع شي.']) +
     sec('المحلات', ['المحل مسؤول عن نوعية الأكل والمواد وأسعارها، وعن تجهيز الطلب بالوقت.', 'فرات ياخذ عمولة من المحل على كل طلب يوصل، وتنحسب من سعر الأكل.', 'المحل يسدّد اللي عليه لفرات بالموعد، وإذا تأخر يطلع «متأخر» ويگدر فرات يوقفه.']) +

@@ -106,11 +106,11 @@
     if (/only request this after|security purposes/i.test(m)) return new Error('انتظر دقيقة وبعدين اطلب رمز جديد');
     if (/rate limit/i.test(m) || /over_email_send_rate_limit/.test(c)) return new Error('هواية طلبات هسه، جرّب بعد شوية');
     if (/not authorized/i.test(m)) return new Error('الإيميلات بعدها ما مفعّلة بالسيرفر');
-    if (/valid email|invalid format|unable to validate/i.test(m)) return new Error('اكتب الجيميل صحيح، مثل ali@gmail.com');
-    if (/signups? not allowed/i.test(m)) return new Error('هذا الجيميل ما مسجّل — دوس «سجّل هسه» وسوّي حساب');
+    if (/valid email|invalid format|unable to validate/i.test(m)) return new Error('اكتب الإيميل صحيح، مثل ali@gmail.com أو ali@icloud.com');
+    if (/signups? not allowed/i.test(m)) return new Error('هذا الإيميل ما مسجّل — دوس «سجّل هسه» وسوّي حساب');
     if (/password.*(at least|short)|at least.*characters/i.test(m)) return new Error('كلمة المرور لازم 6 حروف أو أرقام على الأقل');
     if (/weak|pwned|easy to guess/i.test(m)) return new Error('هاي الكلمة سهلة هواية، اختار غيرها');
-    if (/already registered|already been registered/i.test(m)) return new Error('هذا الجيميل مسجّل من قبل — ادخل بكلمة المرور، أو دوس «نسيت كلمة المرور؟»');
+    if (/already registered|already been registered/i.test(m)) return new Error('هذا الإيميل مسجّل من قبل — ادخل بكلمة المرور، أو دوس «نسيت كلمة المرور؟»');
     return new Error(m || 'ما صار، جرّب مرة ثانية');
   }
 
@@ -128,27 +128,27 @@
       if (v.error) throw v.error;
       return true;
     },
-    // الدخول بالجيميل (1.13.0): رمز يوصل للإيميل (Supabase Auth)
+    // الدخول بالإيميل (1.13.0): رمز يوصل للإيميل (Supabase Auth)
     // create=false: «نسيت كلمة المرور» — بس لحساب موجود
     async emailCode(email, create) {
       const r = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: create !== false } });
       if (r.error) throw mailErr(r.error);
       return {};
     },
-    // kind: signup (تأكيد الجيميل بالتسجيل) أو email (رمز الدخول / نسيت كلمة المرور)
+    // kind: signup (تأكيد الإيميل بالتسجيل) أو email (رمز الدخول / نسيت كلمة المرور)
     async verifyEmail(email, token, kind) {
       let r = await sb.auth.verifyOtp({ email, token, type: kind === 'signup' ? 'signup' : 'email' });
       if (r.error && kind === 'signup') r = await sb.auth.verifyOtp({ email, token, type: 'email' });
       if (r.error) throw mailErr(r.error);
       return true;
     },
-    // 1.16.0: الدخول بالجيميل + كلمة المرور
+    // 1.16.0: الدخول بالإيميل + كلمة المرور
     async emailLogin(email, password) {
       const r = await sb.auth.signInWithPassword({ email, password });
       if (r.error) {
         const m = r.error.message || '';
-        if (/invalid login credentials/i.test(m)) throw new Error('الجيميل أو كلمة المرور غلط — إذا دخلت قبل بالرمز، دوس «نسيت كلمة المرور؟»');
-        if (/not confirmed/i.test(m)) throw new Error('جيميلك بعده ما تأكّد — دوس «سجّل هسه» حتى يوصلك الرمز');
+        if (/invalid login credentials/i.test(m)) throw new Error('الإيميل أو كلمة المرور غلط — إذا دخلت قبل بالرمز، دوس «نسيت كلمة المرور؟»');
+        if (/not confirmed/i.test(m)) throw new Error('إيميلك بعده ما تأكّد — دوس «سجّل هسه» حتى يوصلك الرمز');
         throw mailErr(r.error);
       }
       return true;
@@ -157,8 +157,8 @@
       const r = await sb.auth.signUp({ email, password, options: { data: { name } } });
       if (r.error) throw mailErr(r.error);
       const u = r.data && r.data.user;
-      // الجيميل مسجّل ومأكّد من قبل: Supabase ما يبيّن، بس يرجّع مستخدم بلا هويات
-      if (u && Array.isArray(u.identities) && u.identities.length === 0) throw new Error('هذا الجيميل مسجّل من قبل — ادخل بكلمة المرور، أو دوس «نسيت كلمة المرور؟»');
+      // الإيميل مسجّل ومأكّد من قبل: Supabase ما يبيّن، بس يرجّع مستخدم بلا هويات
+      if (u && Array.isArray(u.identities) && u.identities.length === 0) throw new Error('هذا الإيميل مسجّل من قبل — ادخل بكلمة المرور، أو دوس «نسيت كلمة المرور؟»');
       if (r.data && r.data.session) await sb.auth.signOut();   // ما لازم يصير — التأكيد شغّال
       return {};
     },
