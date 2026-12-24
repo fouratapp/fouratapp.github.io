@@ -195,6 +195,27 @@
   const M = {
     async sendCode(phone) { await wait(300); if (!phone) err('رقم غلط'); return { test_code: '1234' } },
     async quickLogin(phone) { return M.verifyCode(phone, '1234') },
+    // الدخول بالجيميل (الرمز بالتجربة 123456)
+    async emailCode(email) { await wait(300); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email || '')) err('اكتب الجيميل صحيح، مثل ali@gmail.com'); return { test_code: '123456' } },
+    async verifyEmail(email, code) {
+      await wait(300); if (code !== '123456') err('الرمز غلط أو انتهى — اطلب رمز جديد');
+      let p = db.profiles.find(x => x.email === email);
+      if (!p) { p = { id: uid(), email, phone: null, name: null, is_admin: false, blocked: false, created_at: now() }; db.profiles.push(p) }
+      db.session = p.id; save(); return true;
+    },
+    async setMyPhone(phone, name) {
+      const u = me(); if (!u) err('لازم تسجّل دخول');
+      let d = String(phone || '').replace(/\D/g, '').replace(/^(00)?964/, '').replace(/^0/, '');
+      if (d.length !== 10 || d[0] !== '7') err('اكتب رقم موبايل عراقي صحيح، مثل 0770 123 4567');
+      const ph = '964' + d, nm = (name || '').trim();
+      const other = db.profiles.find(x => x.phone === ph && x.id !== u.id);
+      if (other) {
+        // نسخة التجربة بس: الحسابات الجاهزة (0001–0004) تنربط بالجيميل حتى تجرّب الإدارة والمحل والسائق
+        if (!other.email && /^964770000000\d$/.test(ph) && !u.phone) { other.email = u.email; db.profiles = db.profiles.filter(x => x !== u); db.session = other.id; save(); return clone(other) }
+        err('هذا الرقم مسجّل بحساب ثاني — إذا هو رقمك، احجي ويّا إدارة فرات');
+      }
+      u.phone = ph; if (nm) u.name = nm; save(); return clone(u);
+    },
     async verifyCode(phone, code) {
       await wait(300); if (code !== '1234') err('الرمز غلط');
       let p = db.profiles.find(x => x.phone === phone);

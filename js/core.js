@@ -77,6 +77,17 @@
     });
   }
   async function q(p) { const r = await p; if (r.error) throw r.error; return r.data }
+  // أخطاء الإيميل بالعراقي
+  function mailErr(e) {
+    const m = (e && (e.message || e.msg)) || '', c = e && (e.code || e.error_code) || '';
+    if (/expired|invalid/i.test(m) || /otp_expired/.test(c)) return new Error('الرمز غلط أو انتهى — اطلب رمز جديد');
+    if (/only request this after|security purposes/i.test(m)) return new Error('انتظر دقيقة وبعدين اطلب رمز جديد');
+    if (/rate limit/i.test(m) || /over_email_send_rate_limit/.test(c)) return new Error('هواية طلبات هسه، جرّب بعد شوية');
+    if (/not authorized/i.test(m)) return new Error('الإيميلات بعدها ما مفعّلة بالسيرفر');
+    if (/valid email|invalid format|unable to validate/i.test(m)) return new Error('اكتب الجيميل صحيح، مثل ali@gmail.com');
+    if (/signups? not allowed/i.test(m)) return new Error('التسجيل مسدود هسه');
+    return new Error(m || 'ما صار، جرّب مرة ثانية');
+  }
 
   const Real = {
     async sendCode(phone) {
@@ -92,6 +103,18 @@
       if (v.error) throw v.error;
       return true;
     },
+    // الدخول بالجيميل (1.13.0): رمز يوصل للإيميل (Supabase Auth)
+    async emailCode(email) {
+      const r = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (r.error) throw mailErr(r.error);
+      return {};
+    },
+    async verifyEmail(email, token) {
+      const r = await sb.auth.verifyOtp({ email, token, type: 'email' });
+      if (r.error) throw mailErr(r.error);
+      return true;
+    },
+    async setMyPhone(phone, name) { return q(sb.rpc('set_my_phone', { p_phone: phone, p_name: name || null })) },
     // مؤقت (بدون رمز): الحساب = الرقم. لازم ينشال من يرجع رمز الواتساب
     async quickLogin(phone) {
       const email = phone + '@users.fourat.app', password = 'Fourat#' + phone + '#tmp';
