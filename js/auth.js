@@ -102,7 +102,7 @@
         '<label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="epw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye2" class="icon-btn" aria-label="اظهر كلمة المرور" style="width:40px;height:40px;background:none">' + I('info', 18, '#7D8E9E') + '</button></label>' +
         '<div class="row between" id="fgw" style="padding:8px 4px 0"><span></span><button type="button" id="fgt" class="link" style="background:none;border:0;font-size:14px">نسيت كلمة المرور؟</button></div>'
       : '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px;padding:0 8px 0 16px"><span style="height:44px;padding:0 12px;border-radius:14px;background:#fff;display:flex;align-items:center;font-weight:600">+964</span>' +
-      '<input id="ph" type="tel" inputmode="numeric" autocomplete="tel" placeholder="770 000 0000" aria-label="رقم الموبايل" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>') +
+      '<input id="ph" type="tel" inputmode="numeric" autocomplete="tel" data-ph="964" placeholder="770 000 0000" aria-label="رقم الموبايل" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>') +
       (NO_OTP ? '<div id="pww" style="display:none"><label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye" class="icon-btn" aria-label="اظهر كلمة المرور" style="background:none;width:40px;height:40px">' + I('info', 18, '#7D8E9E') + '</button></label>' +
         '<button type="button" id="forgot" class="link" style="background:none;border:0;padding:8px 4px 0;font-size:14px">نسيت كلمة المرور؟</button></div>' : '') +
       '<button class="btn mt" id="send" style="height:60px;border-radius:20px"><span id="sendT">' + (EMAIL ? 'ادخل' : NO_OTP ? 'ادخل' : 'أرسل الرمز على الواتساب') + '</span> ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
@@ -353,7 +353,7 @@
   // ───────── رقم الموبايل (خانة) ─────────
   function phoneField(v) {
     return '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px;padding:0 8px 0 16px"><span style="height:44px;padding:0 12px;border-radius:14px;background:#fff;display:flex;align-items:center;font-weight:600">+964</span>' +
-      '<input id="pn" type="tel" inputmode="numeric" autocomplete="tel" placeholder="770 000 0000" aria-label="رقم الموبايل" value="' + esc(v ? A.showPhone(v).slice(1) : '') + '" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>';
+      '<input id="pn" type="tel" inputmode="numeric" autocomplete="tel" data-ph="964" placeholder="770 000 0000" aria-label="رقم الموبايل" value="' + esc(v ? A.showPhone(v).slice(1) : '') + '" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>';
   }
 
   // ───────── رمز الجيميل ─────────

@@ -68,6 +68,28 @@
     return /^7\d{9}$/.test(d) ? '964' + d : null;
   }
   const showPhone = p => p ? '0' + String(p).replace(/^964/, '') : '';
+  // رقم الموبايل العراقي بالخانات (data-ph): بس 10 أرقام بعد الصفر، يبدي بـ 7 — ما ينكتب رقم زايد،
+  // وتحت الخانة يبين «باقي 3 أرقام» أو «✓ الرقم كامل». data-ph="0" يبيّن الصفر (0770…)، و"964" بلا صفر (جنب +964)
+  function phoneDigits(v) {
+    let d = String(v || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g, '');
+    if (d.startsWith('00964')) d = d.slice(5); else if (d.startsWith('964') && d.length > 10) d = d.slice(3);
+    if (d.startsWith('0')) d = d.slice(1);
+    return d.slice(0, 10);
+  }
+  function fmtPhoneInput(t) {
+    const d = phoneDigits(t.value);
+    const f = (t.dataset.ph === '0' && d ? '0' : '') + [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(' ');
+    if (t.value !== f) { t.value = f; try { t.setSelectionRange(f.length, f.length) } catch (e) { } }
+    const lb = t.closest('label') || t;
+    let h = lb.nextElementSibling;
+    if (!h || !h.classList.contains('ph-hint')) { h = document.createElement('p'); h.className = 'ph-hint tiny'; h.style.cssText = 'margin:6px 8px 0;font-weight:600'; lb.after(h) }
+    if (!d.length) { h.textContent = ''; return }
+    if (d[0] !== '7') { h.style.color = '#C2410C'; h.textContent = 'رقم الموبايل العراقي يبدي بـ 07'; return }
+    const left = 10 - d.length;
+    if (left > 0) { h.style.color = '#7D8E9E'; h.textContent = 'باقي ' + left + (left === 1 ? ' رقم' : left === 2 ? ' رقمين' : ' أرقام'); return }
+    h.style.color = '#0B7F7B'; h.textContent = '✓ الرقم كامل';
+  }
+  document.addEventListener('input', e => { const t = e.target; if (t && t.matches && t.matches('input[data-ph]')) fmtPhoneInput(t) }, true);
 
   // ───────── الاتصال بالسيرفر ─────────
   let sb = null;

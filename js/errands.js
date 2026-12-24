@@ -69,9 +69,9 @@
           '<div class="mt">' + photoBtn('ph', d.photo, 'صوّر الغرض') + '</div>' +
           '<p class="small muted mt" style="margin-bottom:0">الغرض لازم يشيله ماطور</p>' +
           '<p class="lbl mt2">منين ياخذه؟</p>' + placeCard('fr', 'مكان الاستلام', d.from ? { label: d.from_label || 'مكان الاستلام', landmark: 'حدّدته على الخريطة' } : null, 'مكان الاستلام') +
-          '<div class="row mt" style="gap:8px"><label class="field grow"><input id="fl" maxlength="80" value="' + esc(d.from_label) + '" placeholder="اسم المكان (بيت أهلي…)"></label><label class="field grow"><input id="fp" type="tel" inputmode="tel" maxlength="14" value="' + esc(d.from_phone) + '" placeholder="رقم اللي يسلّمه (اختياري)" dir="ltr"></label></div>' +
+          '<div class="row mt" style="gap:8px"><label class="field grow"><input id="fl" maxlength="80" value="' + esc(d.from_label) + '" placeholder="اسم المكان (بيت أهلي…)"></label><label class="field grow"><input id="fp" type="tel" inputmode="numeric" data-ph="0" value="' + esc(d.from_phone) + '" placeholder="رقم اللي يسلّمه (اختياري)" dir="ltr"></label></div>' +
           '<p class="lbl mt2">لوين يوصّله؟</p>' + placeCard('to', 'مكان التسليم', to, 'مكان التسليم') +
-          '<div class="row mt" style="gap:8px"><label class="field grow"><input id="tn" maxlength="60" value="' + esc(d.to_name) + '" placeholder="اسم المستلم"></label><label class="field grow"><input id="tp" type="tel" inputmode="tel" maxlength="14" value="' + esc(d.to_phone) + '" placeholder="رقم المستلم" dir="ltr"></label></div>' +
+          '<div class="row mt" style="gap:8px"><label class="field grow"><input id="tn" maxlength="60" value="' + esc(d.to_name) + '" placeholder="اسم المستلم"></label><label class="field grow"><input id="tp" type="tel" inputmode="numeric" data-ph="0" value="' + esc(d.to_phone) + '" placeholder="رقم المستلم" dir="ltr"></label></div>' +
           '<p class="lbl mt2">منو يدفع للسائق؟</p><div class="row" style="gap:8px">' + [['me', 'أنا'], ['recipient', 'المستلم']].map(([k, t]) => '<button type="button" class="chip' + (d.payer === k ? ' on' : '') + '" data-py="' + k + '" style="flex:1;justify-content:center">' + t + '</button>').join('') + '</div>') +
         '<p class="lbl mt2">الحساب</p><div class="card" id="sum">' + sumHTML() + '</div>' +
         '<button class="btn mt2" id="go" style="height:62px">' + I('scooter', 22, '#fff') + (kind === 'buy' ? 'اطلب — السائق يشتريه' : 'اطلب سائق') + '</button>' +
@@ -97,7 +97,7 @@
         if (!to) return A.toast(kind === 'buy' ? 'حدّد مكان التوصيل' : 'حدّد مكان التسليم', true);
         const items = kind === 'buy' ? d.items.map(t => t.trim()).filter(Boolean) : [];
         if (kind === 'buy' && !items.length && !d.photo) return A.toast('اكتب شنو تريد (أو صوّر القائمة)', true);
-        if (kind === 'send') { if (!d.details.trim()) return A.toast('اكتب شنو الغرض', true); if (!d.from) return A.toast('حدّد منين ياخذ الغرض', true); if (A.normPhone(d.to_phone).length < 12) return A.toast('اكتب رقم المستلم صح', true) }
+        if (kind === 'send') { if (!d.details.trim()) return A.toast('اكتب شنو الغرض', true); if (!d.from) return A.toast('حدّد منين ياخذ الغرض', true); if (!A.normPhone(d.to_phone)) return A.toast('اكتب رقم المستلم صح — 11 رقم يبدي بـ 07', true); if (d.from_phone && !A.normPhone(d.from_phone)) return A.toast('رقم اللي يسلّم الغرض مو صحيح — 11 رقم يبدي بـ 07', true) }
         busy = true; const b = A.$('#go'); b.disabled = true;
         try {
           const e = await A.api.errandCreate({ kind, items, details: d.details, photo: d.photo, from_label: d.from_label, budget: d.budget ? Number(d.budget) : null,

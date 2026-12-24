@@ -365,7 +365,7 @@
   });
   function memberSheet(m, onDone) {
     const sel = new Set(m ? m.perms : []);
-    A.sheet('<h2 class="t t2">' + (m ? esc(m.name || '') : 'ضيف للفريق') + '</h2>' + (m ? '<p class="small muted num" dir="ltr" style="text-align:right">' + esc(A.showPhone(m.phone)) + '</p>' : '<label class="field mt">' + I('phone', 20, '#0B7F7B') + '<input id="ph" inputmode="tel" dir="ltr" placeholder="07XX XXX XXXX" style="text-align:right"></label>') +
+    A.sheet('<h2 class="t t2">' + (m ? esc(m.name || '') : 'ضيف للفريق') + '</h2>' + (m ? '<p class="small muted num" dir="ltr" style="text-align:right">' + esc(A.showPhone(m.phone)) + '</p>' : '<label class="field mt">' + I('phone', 20, '#0B7F7B') + '<input id="ph" type="tel" inputmode="numeric" data-ph="0" dir="ltr" placeholder="07XX XXX XXXX" style="text-align:right"></label>') +
       '<p class="lbl mt">شنو يگدر يسوي؟</p><div class="col" style="gap:8px">' + PERMS.map(([k, e, t, sub]) => '<button type="button" class="card row" data-pm="' + k + '" style="border:0;text-align:right;gap:12px;box-shadow:inset 0 0 0 2px ' + (sel.has(k) ? '#1BB5B0' : 'var(--line)') + '"><span style="font-size:26px">' + e + '</span><span class="grow"><b>' + t + '</b><br><span class="tiny muted">' + sub + '</span></span><span class="ck" style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (sel.has(k) ? '#1BB5B0' : '#F4F1EA') + '">' + (sel.has(k) ? I('check', 16, '#0F2A44', 3) : '') + '</span></button>').join('') + '</div>' +
       '<button class="btn mt" id="sv">احفظ</button>' + (m ? '<button class="btn red mt" id="rm">شيله من الفريق</button>' : ''), (el, close) => {
         A.$$('[data-pm]', el).forEach(b => b.onclick = () => {
