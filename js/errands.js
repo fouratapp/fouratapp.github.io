@@ -67,7 +67,7 @@
           :
           '<p class="lbl mt">شنو الغرض؟</p><label class="field">' + I('bag', 20, '#4A5F74') + '<input id="dt" maxlength="200" value="' + esc(d.details) + '" placeholder="مثلاً: كيس ملابس، مفاتيح، أوراق"></label>' +
           '<div class="mt">' + photoBtn('ph', d.photo, 'صوّر الغرض') + '</div>' +
-          '<p class="pill orange mt" style="height:auto;padding:8px 12px;font-size:13px;line-height:1.6">ممنوع: فلوس، ذهب، أدوية، أي شي ممنوع — والغرض لازم يشيله ماطور</p>' +
+          '<p class="small muted mt" style="margin-bottom:0">الغرض لازم يشيله ماطور</p>' +
           '<p class="lbl mt2">منين ياخذه؟</p>' + placeCard('fr', 'مكان الاستلام', d.from ? { label: d.from_label || 'مكان الاستلام', landmark: 'حدّدته على الخريطة' } : null, 'مكان الاستلام') +
           '<div class="row mt" style="gap:8px"><label class="field grow"><input id="fl" maxlength="80" value="' + esc(d.from_label) + '" placeholder="اسم المكان (بيت أهلي…)"></label><label class="field grow"><input id="fp" type="tel" inputmode="tel" maxlength="14" value="' + esc(d.from_phone) + '" placeholder="رقم اللي يسلّمه (اختياري)" dir="ltr"></label></div>' +
           '<p class="lbl mt2">لوين يوصّله؟</p>' + placeCard('to', 'مكان التسليم', to, 'مكان التسليم') +
