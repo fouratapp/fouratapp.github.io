@@ -184,6 +184,7 @@
     // المحل
     async myShop() { const u = await Real.session(); return q(sb.from('shops').select('*').eq('owner_id', u.id).order('created_at').limit(1).maybeSingle()) },
     async createShop(d) { const u = await Real.session(); return q(sb.from('shops').insert(Object.assign({ owner_id: u.id }, d)).select().single()) },
+    async shopSetLocation(id, lat, lng) { return q(sb.rpc('shop_set_location', { p_shop: id, p_lat: lat, p_lng: lng })) },
     async updateShop(id, patch) { return q(sb.from('shops').update(patch).eq('id', id).select().single()) },
     async shopOrders(shopId, days) {
       const since = new Date(Date.now() - (days || 2) * 864e5).toISOString();
@@ -381,6 +382,8 @@
     },
     start() {
       Ring.on = true;
+      // «رنّة داخل التطبيق» طافية من الإعدادات: بس يهتز
+      if (store.get('ringMute', false)) { try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]) } catch (e) { } return }
       try { Ring.a = Ring.a || new Audio('ring.mp3'); Ring.a.loop = true; Ring.a.muted = false; Ring.a.currentTime = 0; const p = Ring.a.play(); if (p && p.catch) p.catch(() => { }) } catch (e) { }
       try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]) } catch (e) { }
     },

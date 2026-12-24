@@ -44,14 +44,19 @@
     return new Promise(res => {
       const slots = [], start = Date.now() + 30 * 6e4;
       for (let t = Math.ceil(start / 18e5) * 18e5; t < Date.now() + 2 * 864e5 - 18e5; t += 18e5) { const d = new Date(t); if (A.shopOpenAt(shop, d)) slots.push(d) }
+      const openNow = A.shopOpenNow(shop);
+      // إعدادات المحل (الطلب المسبق): «يطلب والمحل مسدود» = بس أول وقت يفتح بيه · «حجز بيوم وساعة» = كل الأوقات
+      const preC = shop.pre_closed !== false, preS = shop.pre_sched !== false;
+      if (!preC && !preS) { A.toast('هذا المحل ما ياخذ طلبات محجوزة', true); return res(null) }
+      if (!preS && openNow) { A.toast('هذا المحل ما ياخذ حجز بموعد — اطلب هسه', true); return res(null) }
+      if (!preS) slots.splice(1);
       const byDay = {}; slots.forEach(d => { const k = bg(d).ymd; (byDay[k] = byDay[k] || []).push(d) });
       const keys = Object.keys(byDay);
       if (!keys.length) { A.toast('ماكو وقت مفتوح بآخر يومين', true); return res(cur || null) }
       let day = keys[0], done = false;
-      const openNow = A.shopOpenNow(shop);
       const close = A.sheet('<h2 class="t t2">شوكت يوصلك؟</h2><p class="small muted">' + esc(shop.name) + ' · ' + esc(A.hoursText(shop)) + '</p>' +
         (openNow ? '<button type="button" class="card row mt" data-now style="width:100%;border:0;text-align:right;gap:12px;box-shadow:inset 0 0 0 2px ' + (!cur ? '#1BB5B0' : 'var(--line)') + '"><span class="ico">' + I('scooter', 20, '#0B7F7B') + '</span><b class="grow">هسه، بأسرع وقت</b></button>' : '<div class="card mt" style="background:#FDEEE6;color:#C2410C;box-shadow:none"><b>المحل مسدود هسه</b> — اختار وقت يكون مفتوح بيه</div>') +
-        '<p class="lbl mt">أو احجز لوقت:</p><div class="row" id="dys" style="gap:8px;flex-wrap:wrap"></div><div id="tms" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;max-height:40vh;overflow:auto"></div>', (el, cl) => {
+        '<p class="lbl mt">' + (!preS ? 'المحل مسدود هسه — يوصلك أول ما يفتح:' : openNow ? 'أو احجز لوقت:' : 'احجز لوقت:') + '</p><div class="row" id="dys" style="gap:8px;flex-wrap:wrap"></div><div id="tms" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;max-height:40vh;overflow:auto"></div>', (el, cl) => {
           const paint = () => {
             A.$('#dys', el).innerHTML = keys.map(k => { const d = byDay[k][0], p = bg(d), lbl = p.ymd === bg(new Date()).ymd ? 'اليوم' : p.ymd === bg(new Date(Date.now() + 864e5)).ymd ? 'باچر' : DAYS[p.dow]; return '<button type="button" class="chip' + (k === day ? ' on' : '') + '" data-dy="' + k + '">' + lbl + '</button>' }).join('');
             A.$('#tms', el).innerHTML = byDay[day].map(d => { const on = cur && Math.abs(cur - d) < 6e4; const p = bg(d); return '<button type="button" data-t="' + d.getTime() + '" style="height:46px;border:0;border-radius:14px;font-weight:700;background:' + (on ? '#0F2A44;color:#fff' : '#F4F1EA;color:#0F2A44') + '">' + t12(Math.floor(p.min / 60) + ':' + (p.min % 60)).replace(' ', '<br><span class="tiny">') + '</span></button>' }).join('');
@@ -121,6 +126,20 @@
       const b = A.$('#' + id, root); if (!b) return;
       b.onclick = async () => { b.disabled = true; try { await A.push.enable(role); A.toast('الإشعارات شغّالة ✓'); b.remove() } catch (e) { A.fail(e); b.disabled = false } };
     }
+  };
+
+  // كارت «الإشعارات والرنة» (إعدادات المحل وحساب السائق — مثل واصل بشكل فرات)
+  A.alertsCard = function (txt) {
+    const on = !A.store.get('ringMute', false);
+    return '<div class="card"><div class="row" style="gap:10px"><span class="ico" style="width:34px;height:34px;border-radius:11px">' + I('bell', 18, '#0B7F7B') + '</span><b class="grow" style="font-size:17px">الإشعارات والرنة</b></div>' +
+      (A.push.ok() ? (A.push.on() ? '<div class="row mt" style="gap:8px;background:#E3F6F4;border-radius:14px;padding:10px 12px">' + I('check', 18, '#0B7F7B', 2.6) + '<span class="small" style="font-weight:600;color:#0B7F7B">الإشعارات شغّالة بهذا الموبايل</span></div>' : '<div class="mt">' + A.push.card('pe', txt) + '</div>') : '') +
+      '<div class="row between mt" style="gap:10px"><span><b>رنّة داخل التطبيق</b><br><span class="tiny muted">ترن من يوصل طلب والتطبيق مفتوح</span></span><button type="button" class="sw sm' + (on ? ' on' : '') + '" id="rgS" role="switch" aria-checked="' + on + '"><i></i></button></div>' +
+      '<button type="button" class="btn ghost mt" id="rgT" style="height:48px">' + I('sound', 18, '#0B7F7B') + 'جرّب الرنّة</button></div>';
+  };
+  A.bindAlertsCard = function (root, role) {
+    A.push.bind(root, 'pe', role);
+    const s = A.$('#rgS', root); if (s) s.onclick = () => { const on = !s.classList.contains('on'); s.classList.toggle('on', on); s.setAttribute('aria-checked', String(on)); A.store.set('ringMute', !on); A.toast(on ? 'الرنّة شغّالة' : 'الرنّة طافية — بس يهتز') };
+    const t = A.$('#rgT', root); if (t) t.onclick = () => { if (A.store.get('ringMute', false)) A.toast('الرنّة طافية — شغّلها فوك حتى تسمعها'); A.Ring.start(); setTimeout(() => A.Ring.stop(), 4000) };
   };
 
   // كارت الإشعارات بإعدادات المؤسس: ملف Firebase، والتجربة

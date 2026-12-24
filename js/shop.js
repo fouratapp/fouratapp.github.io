@@ -289,6 +289,7 @@
       A.$$('[data-c]', root).forEach(b => b.onclick = () => { cat = b.dataset.c; draw() });
       A.$('#cats', root).onclick = catSheet;
       const c2 = A.$('#cats2', root); if (c2) c2.onclick = catSheet;
+      if (S._openCats) { S._openCats = false; if (PM.manager) setTimeout(catSheet, 60) }
       if (!PM.manager) { [A.$('#cats', root), A.$('#cats2', root)].forEach(x => x && x.remove()) }
       if (!PM.price) A.$('#add', root).remove(); else
       A.$('#add', root).onclick = () => editProduct(null);
@@ -320,26 +321,38 @@
     function editProduct(p) {
       const d = Object.assign({ name: '', price: '', description: '', category_id: cat !== 'all' ? cat : (cats[0] && cats[0].id) || null, image_url: null, available: true }, p || {});
       d.options = JSON.parse(JSON.stringify((p && p.options) || []));
-      A.sheet('<h2 class="t t2">' + (p ? 'عدّل الأكلة' : 'أكلة جديدة') + '</h2>' +
-        '<button type="button" id="im" class="photo mt" style="width:100%;height:150px;border-radius:20px;border:2px dashed #0B7F7B;flex-direction:column;font-weight:600;' + (d.image_url ? 'background-image:url(\'' + esc(d.image_url) + '\');border-style:solid' : '') + '">' + (d.image_url ? '' : I('cam', 30, '#0B7F7B') + 'صورة الأكلة') + '</button>' +
-        '<div class="col mt"><label class="field"><input id="n" placeholder="اسم الأكلة" value="' + esc(d.name) + '"></label>' +
-        '<label class="field" id="prw"><input id="pr" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="' + esc(d.price) + '"><span class="muted">د.ع</span></label>' +
-        '<p class="small" id="prn" style="display:none;margin:-4px 4px 0;color:#0B7F7B">السعر ينحسب من الأحجام</p>' +
-        '<div id="wsw"><label class="field"><input id="ws" type="number" inputmode="numeric" placeholder="السعر قبل الخصم (مو ضروري)" value="' + esc(d.was_price || '') + '"><span class="muted">د.ع</span></label><p class="small" id="wsp" style="margin:4px 4px 0"></p></div>' +
-        '<label class="field"><input id="ds" placeholder="وصف قصير (مو ضروري)" value="' + esc(d.description || '') + '"></label>' +
-        '<div class="row" style="gap:8px"><label class="field grow"><select id="ct"><option value="">بدون قسم</option>' + cats.map(c => '<option value="' + c.id + '"' + (c.id === d.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
-        '<button type="button" class="btn line sm" id="nct" style="height:56px;width:auto;padding:0 14px;flex:none">' + I('plus', 18, '#0B7F7B', 2.6) + 'قسم</button></div>' +
-        '<div style="height:1px;background:var(--line);margin:6px 0"></div>' +
-        '<div><b style="font-size:16px">خيارات الأكلة</b> <span class="small muted">مو ضروري</span><p class="small muted" style="margin:2px 0 0">أحجام، نكهات، أنواع، إضافات — الزبون يختار منها</p></div>' +
-        '<div id="og" class="col" style="gap:12px"></div>' +
-        '<div class="row wrap" style="gap:8px" id="addg"></div>' +
-        '<div style="height:1px;background:var(--line);margin:6px 0"></div>' +
-        '<div class="row" style="gap:12px"><span class="grow"><b>تطلع للزبائن</b><br><span class="small muted" id="hdt"></span></span><button type="button" class="sw" id="hd" aria-label="تطلع للزبائن"><i></i></button></div>' +
+      const step = (n, t, sub) => '<div class="row" style="gap:10px;margin:0 0 10px"><span style="width:30px;height:30px;border-radius:50%;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none" class="num">' + n + '</span><b class="grow" style="font-size:17px">' + t + '</b>' + (sub ? '<span class="tiny muted">' + sub + '</span>' : '') + '</div>';
+      const box = inner => '<div style="background:#fff;border-radius:22px;padding:14px;box-shadow:inset 0 0 0 1.5px #EDE7DB">' + inner + '</div>';
+      const fl = (lbl, ic, html) => '<p class="lbl" style="margin:10px 2px 6px">' + lbl + '</p><label class="field" style="gap:10px"><span style="width:34px;height:34px;border-radius:11px;background:#E3F6F4;display:flex;align-items:center;justify-content:center;flex:none">' + I(ic, 18, '#0B7F7B') + '</span>' + html + '</label>';
+      A.sheet('<h2 class="t t2">' + (p ? 'عدّل الأكلة' : 'أكلة جديدة') + '</h2><p class="small muted" style="margin:2px 0 0">3 خطوات وتطلع بالمنيو</p>' +
+        '<div class="col mt" style="gap:12px">' +
+        // 1) الصورة
+        box(step(1, 'صورة الأكلة') +
+          '<button type="button" id="im" class="photo" style="width:100%;height:160px;border-radius:18px;border:2px dashed #1BB5B0;background-color:#F1FAF9;flex-direction:column;gap:6px;font-weight:700;color:#0B7F7B;' + (d.image_url ? 'background-image:url(\'' + esc(d.image_url) + '\');border-style:solid' : '') + '">' + (d.image_url ? '' : '<span style="width:56px;height:56px;border-radius:18px;background:#0B7F7B;display:flex;align-items:center;justify-content:center">' + I('cam', 28, '#fff') + '</span>دوس وصوّر الأكلة<span class="tiny muted" style="font-weight:500">أو اختار صورة من الموبايل</span>') + '</button>' +
+          '<p class="small" style="margin:10px 0 0;background:#FBF3D9;border-radius:14px;padding:10px 12px;line-height:1.6">📸 <b>حتى تطلع صورتك حلوة:</b> صوّرها بضو النهار، قريبة، وخلّي الأكلة تبين كلها بالصورة.</p>') +
+        // 2) المعلومات
+        box(step(2, 'معلومات الأكلة') +
+          fl('اسم الأكلة', 'tag', '<input id="n" placeholder="مثلاً: لفة كص دجاج" value="' + esc(d.name) + '">') +
+          '<div id="prw">' + fl('السعر', 'wallet', '<input id="pr" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="' + esc(d.price) + '"><span class="muted">د.ع</span>') + '</div>' +
+          '<p class="small" id="prn" style="display:none;margin:8px 4px 0;color:#0B7F7B;font-weight:600">السعر ينحسب من الأحجام (الأرخص يطلع بالمنيو)</p>' +
+          '<div id="wsw">' + fl('السعر قبل الخصم <span class="tiny muted">مو ضروري</span>', 'tag', '<input id="ws" type="number" inputmode="numeric" placeholder="إذا عندك خصم" value="' + esc(d.was_price || '') + '"><span class="muted">د.ع</span>') + '<p class="small" id="wsp" style="margin:4px 4px 0"></p></div>' +
+          fl('وصف قصير <span class="tiny muted">مو ضروري</span>', 'doc', '<input id="ds" placeholder="مثلاً: ويّا خضرة وصوص ثوم" value="' + esc(d.description || '') + '">') +
+          '<p class="lbl" style="margin:10px 2px 6px">القسم</p><div class="row" style="gap:8px"><label class="field grow"><select id="ct"><option value="">بدون قسم</option>' + cats.map(c => '<option value="' + c.id + '"' + (c.id === d.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
+          '<button type="button" class="btn line sm" id="nct" style="height:56px;width:auto;padding:0 14px;flex:none">' + I('plus', 18, '#0B7F7B', 2.6) + 'قسم</button></div>' +
+          '<p class="tiny muted" style="margin:6px 4px 0">الأقسام تطلع للزبون فوك المنيو</p>') +
+        // 3) الخيارات
+        box(step(3, 'خيارات الأكلة', 'مو ضروري') + '<div id="og" class="col" style="gap:12px">' +
+          '<div style="border-radius:20px;background:#F1FAF9;padding:12px"><div class="row" style="gap:12px"><span style="width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#1BB5B0,#0B7F7B);display:flex;align-items:center;justify-content:center;flex:none">' + I('grid', 22, '#fff') + '</span><span class="grow"><b style="font-size:16px">الأحجام / النكهات / الأنواع</b><br><span class="small muted">الزبون يختار وحدة بس</span></span></div>' +
+            '<div id="ogA" class="col mt" style="gap:10px"></div><div class="row wrap mt" style="gap:8px" id="addA"></div></div>' +
+          '<div style="border-radius:20px;background:#FBF6EC;padding:12px"><div class="row" style="gap:12px"><span style="width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#F2B544,#E08A2E);display:flex;align-items:center;justify-content:center;flex:none">' + I('plus', 24, '#fff', 2.6) + '</span><span class="grow"><b style="font-size:16px">الإضافات</b><br><span class="small muted">الزبون يگدر يختار أكثر من وحدة</span></span></div>' +
+            '<div id="ogB" class="col mt" style="gap:10px"></div></div></div>') +
+        // تطلع للزبائن + الحفظ
+        '<div class="row" style="gap:12px;background:#fff;border-radius:22px;padding:14px;box-shadow:inset 0 0 0 1.5px #EDE7DB"><span class="grow"><b>تطلع للزبائن</b><br><span class="small muted" id="hdt"></span></span><button type="button" class="sw" id="hd" aria-label="تطلع للزبائن"><i></i></button></div>' +
         '<button class="btn" id="sv">احفظ</button>' + (p ? '<button class="btn red" id="dl">امسح الأكلة</button>' : '') + '</div>', (el, close) => {
           const og = A.$('#og', el);
           // موظف بلا «تغيير الأسعار»: السعر والخيارات للقراءة بس
           if (!PM.price) {
-            const lock = () => { ['#pr', '#ws'].forEach(s2 => { const x = A.$(s2, el); if (x) { x.readOnly = true; x.style.opacity = '.6' } }); A.$$('input', og).forEach(x => { x.readOnly = true }); A.$$('button', og).forEach(x => { x.style.display = 'none' }); const ag = A.$('#addg', el); if (ag) ag.style.display = 'none' };
+            const lock = () => { ['#pr', '#ws'].forEach(s2 => { const x = A.$(s2, el); if (x) { x.readOnly = true; x.style.opacity = '.6' } }); A.$$('input', og).forEach(x => { x.readOnly = true }); A.$$('button', og).forEach(x => { x.style.display = 'none' }) };
             setTimeout(() => { lock(); new MutationObserver(lock).observe(og, { childList: true, subtree: true }); const n = document.createElement('p'); n.className = 'small'; n.style.cssText = 'color:#C2410C;margin:0'; n.textContent = 'ما عندك صلاحية تغيّر الأسعار'; const pw = A.$('#prw', el); if (pw) pw.after(n) }, 0);
           }
           if (!PM.manager) setTimeout(() => { ['#nct', '#dl'].forEach(s2 => { const x = A.$(s2, el); if (x) x.remove() }) }, 0);
@@ -356,20 +369,33 @@
             A.$('#prw', el).style.display = hasSize ? 'none' : '';
             A.$('#prn', el).style.display = hasSize ? '' : 'none';
             A.$('#wsw', el).style.display = hasSize ? 'none' : '';
-            og.innerHTML = d.options.map((g, gi) => {
+            const card = (g, gi) => {
               const k = KINDS[kindOf(g)];
-              return '<div style="border-radius:20px;padding:12px;background:var(--sand2);box-shadow:inset 0 0 0 2px ' + (g.t === 'size' ? '#1BB5B0' : g.t === 'extra' ? '#ECE6DA' : '#B9CCDB') + '">' +
+              return '<div style="border-radius:18px;padding:12px;background:#fff;box-shadow:inset 0 0 0 2px ' + (g.t === 'size' ? '#1BB5B0' : g.t === 'extra' ? '#F2D9A6' : '#B9CCDB') + '">' +
                 '<div class="row" style="gap:8px"><span class="pill ' + (g.t === 'size' ? 'tq' : g.t === 'extra' ? 'sand' : 'navy') + '" style="height:30px;font-size:12px;flex:none">' + k.btn + '</span>' +
-                '<label class="field grow" style="height:44px;background:#fff"><input data-gn="' + gi + '" value="' + esc(g.name) + '" placeholder="اسم المجموعة"></label>' +
+                '<label class="field grow" style="height:44px"><input data-gn="' + gi + '" value="' + esc(g.name) + '" placeholder="اسم المجموعة"></label>' +
                 '<button type="button" class="icon-btn" data-gd="' + gi + '" aria-label="امسح المجموعة" style="background:#FDEEE6">' + I('trash', 18, '#C2410C') + '</button></div>' +
                 '<p class="tiny muted" style="margin:6px 2px">' + k.hint + '</p>' +
                 '<div class="col" style="gap:8px">' + g.items.map((it, ii) => '<div class="row" style="gap:6px">' +
-                  '<label class="field grow" style="height:46px;background:#fff"><input data-in="' + gi + ':' + ii + '" value="' + esc(it.n) + '" placeholder="مثلاً: ' + esc(k.ph[ii % k.ph.length]) + '"></label>' +
-                  '<label class="field" style="height:46px;width:118px;flex:none;background:#fff;padding:0 10px"><input data-ip="' + gi + ':' + ii + '" type="number" inputmode="numeric" value="' + esc(it.p || '') + '" placeholder="' + k.pp + '" style="text-align:center"></label>' +
-                  '<button type="button" class="icon-btn" data-id="' + gi + ':' + ii + '" aria-label="امسح الخيار" style="width:40px;height:40px;background:#fff">' + I('x', 16, '#7D8E9E', 2.4) + '</button></div>').join('') + '</div>' +
-                '<button type="button" class="link" data-ia="' + gi + '" style="padding:10px 2px 2px;font-weight:600;border:0;background:none">+ خيار</button></div>';
-            }).join('');
-            A.$('#addg', el).innerHTML = Object.entries(KINDS).filter(([kk]) => !(kk === 'size' && hasSize)).map(([kk, k]) => '<button type="button" class="chip" data-ag="' + kk + '">' + I('plus', 16, '#0B7F7B', 2.6) + k.btn + '</button>').join('');
+                  '<label class="field grow" style="height:46px"><input data-in="' + gi + ':' + ii + '" value="' + esc(it.n) + '" placeholder="مثلاً: ' + esc(k.ph[ii % k.ph.length]) + '"></label>' +
+                  '<label class="field" style="height:46px;width:118px;flex:none;padding:0 10px"><input data-ip="' + gi + ':' + ii + '" type="number" inputmode="numeric" value="' + esc(it.p || '') + '" placeholder="' + k.pp + '" style="text-align:center"></label>' +
+                  '<button type="button" class="icon-btn" data-id="' + gi + ':' + ii + '" aria-label="امسح الخيار" style="width:40px;height:40px;background:#F4F1EA">' + I('x', 16, '#7D8E9E', 2.4) + '</button></div>').join('') + '</div>' +
+                '<button type="button" class="link" data-ia="' + gi + '" style="padding:10px 2px 2px;font-weight:600;border:0;background:none">+ ' + (g.t === 'extra' ? 'إضافة' : 'خيار') + '</button></div>';
+            };
+            const idx = d.options.map((g, gi) => [g, gi]);
+            const hA = idx.filter(([g]) => g.t !== 'extra').map(([g, gi]) => card(g, gi)).join(''); A.$('#ogA', el).innerHTML = hA; A.$('#ogA', el).style.display = hA ? '' : 'none';
+            const ex = idx.filter(([g]) => g.t === 'extra');
+            const QUICK = [['جبن', 500], ['صوص', 250], ['خبز زيادة', 250], ['بطاطا', 1000]];
+            A.$('#ogB', el).innerHTML = ex.length ? ex.map(([g, gi]) => card(g, gi)).join('') + '<button type="button" class="chip" data-ag="extra" style="align-self:flex-start;background:#fff">' + I('plus', 16, '#E08A2E', 2.6) + 'مجموعة إضافات ثانية</button>' :
+              '<div style="border:2px dashed #F2D9A6;border-radius:18px;padding:14px;text-align:center"><div class="row wrap" style="gap:8px;justify-content:center">' + QUICK.map(([n, pr]) => '<button type="button" class="chip" data-qx="' + esc(n) + ':' + pr + '" style="background:#fff">' + esc(n) + ' <b class="num" style="color:#E08A2E">+' + fmt(pr) + '</b></button>').join('') + '</div>' +
+              '<p style="margin:10px 0 4px;font-weight:700">ما بيها إضافات بعد</p><button type="button" class="link" data-ag="extra" style="border:0;background:none;font-weight:700;color:#0B7F7B">' + I('plus', 16, '#0B7F7B', 2.6) + ' ضيف أول إضافة</button></div>';
+            A.$('#addA', el).innerHTML = Object.entries(KINDS).filter(([kk]) => kk !== 'extra' && !(kk === 'size' && hasSize)).map(([kk, k]) => '<button type="button" class="chip" data-ag="' + kk + '" style="background:#fff">' + I('plus', 16, '#0B7F7B', 2.6) + k.btn + '</button>').join('');
+            A.$$('[data-qx]', el).forEach(x => x.onclick = () => {
+              if (d.options.length >= 8) return A.toast('أكثر شي 8 مجموعات', true);
+              const [n, pr] = x.dataset.qx.split(':');
+              d.options.push({ t: 'extra', name: 'الإضافات', _k: 'extra', items: [{ n, p: pr }] });
+              drawOpts();
+            });
             A.$$('[data-gn]', og).forEach(x => x.oninput = () => { d.options[+x.dataset.gn].name = x.value });
             A.$$('[data-in]', og).forEach(x => x.oninput = () => { const [a, b] = x.dataset.in.split(':').map(Number); d.options[a].items[b].n = x.value });
             A.$$('[data-ip]', og).forEach(x => x.oninput = () => { const [a, b] = x.dataset.ip.split(':').map(Number); d.options[a].items[b].p = x.value });
@@ -477,25 +503,98 @@
     }
     const DAYS = [['س', 6], ['ح', 0], ['ن', 1], ['ث', 2], ['ر', 3], ['خ', 4], ['ج', 5]];
     let two = !!(s.open2 && s.close2);
-    const tf = (id, lbl, v) => '<label class="field grow" style="height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:0;padding:4px 12px;min-width:0"><span class="tiny muted">' + lbl + '</span><input id="' + id + '" type="time" value="' + esc(String(v || '').slice(0, 5)) + '" style="height:30px;padding:0;font-size:17px;font-weight:700;min-width:0;width:100%"></label>';
-    const root = A.view('<div class="hdr-navy" style="padding-bottom:84px"><h1 class="t t1">الإعدادات</h1><p class="muted" style="margin:2px 0 0">' + esc(s.name) + '</p></div>' +
-      '<div class="pad overlap col" style="gap:14px;margin-top:-62px">' +
-      '<div class="row" style="height:104px;border-radius:26px;background:' + (s.is_open ? '#1BB5B0' : '#F4F1EA') + ';padding:0 20px;box-shadow:0 12px 26px rgba(15,42,68,.2)"><span class="grow"><span class="t t2" style="display:block">' + (s.is_open ? 'يستقبل طلبات' : 'المحل مسدود') + '</span><span class="small">' + (s.is_open ? (A.shopOpenNow(s) ? 'مفتوح هسه' : 'برّا الدوام هسه — ' + A.closedText(s)) : 'ما توصلك طلبات') + '</span></span><button class="sw' + (s.is_open ? ' on' : '') + '" id="op2" aria-label="المحل مفتوح"><i></i></button></div>' +
-      A.push.card('pe', 'حتى ترن الطلبات حتى لو التطبيق مسدود') +
-      '<div class="card"><div class="row">' + I('clock', 20, '#0B7F7B') + '<b class="grow">الدوام</b></div>' +
-      '<div class="row mt" style="gap:8px"><button type="button" class="chip' + (!two ? ' on' : '') + '" data-two="0">دوام واحد</button><button type="button" class="chip' + (two ? ' on' : '') + '" data-two="1">دوامين — أعزل الظهر</button></div>' +
-      '<p class="lbl" id="l1" style="margin:12px 0 0">' + (two ? '☀️ دوام الصبح' : '') + '</p><div class="row" style="gap:8px">' + tf('ot', 'يفتح', s.open_time || '10:00') + tf('ct', 'يسكّر', s.close_time || '23:00') + '</div>' +
-      '<div id="sh2" style="' + (two ? '' : 'display:none') + '"><p class="lbl" style="margin:10px 0 0">🌙 دوام العصر</p><div class="row" style="gap:8px">' + tf('ot2', 'يرجع يفتح', s.open2 || '16:00') + tf('ct2', 'يسكّر', s.close2 || '23:00') + '</div></div>' +
-      '<div class="row between mt">' + DAYS.map(([t, d]) => '<button class="dy" data-d="' + d + '" style="width:38px;height:38px;border-radius:50%;border:0;font-weight:700;' + ((s.open_days || []).includes(d) ? 'background:#0F2A44;color:#fff' : 'background:#F4F1EA;color:#6B7E90') + '">' + t + '</button>').join('') + '</div>' +
-      '<p class="tiny muted" style="margin:8px 0 0">برّا الدوام المحل يطلع «مسدود» للزبون، ويگدر يحجز طلب لوقت الدوام.</p></div>' +
-      '<div class="card row"><span class="grow"><b>وقت التجهيز</b><br><span class="small muted">الزبون يشوفه قبل ما يطلب</span></span><button class="icon-btn" id="pm" aria-label="نقّص">' + I('minus', 18, '#0F2A44', 2.6) + '</button><span style="min-width:56px;text-align:center"><b class="t num" id="pv" style="font-size:24px">' + s.prep_minutes + '</b><br><span class="tiny muted">دقيقة</span></span><button class="icon-btn" id="pp" aria-label="زيّد">' + I('plus', 18, '#0F2A44', 2.6) + '</button></div>' +
-      '<button class="btn" id="sv">احفظ</button>' + tail + '</div>', 'shop');
+    const tf = (id, lbl, v) => '<label class="field grow" style="height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:0;padding:4px 12px;min-width:0"><span class="tiny muted">' + lbl + '</span><input id="' + id + '" type="time" value="' + esc(String(v || '').slice(0, 5)) + '" style="height:30px;padding:0;font-size:17px;font-weight:700;direction:ltr;text-align:right"></label>';
+    const sw = (id, on) => '<button type="button" class="sw sm' + (on ? ' on' : '') + '" id="' + id + '" role="switch" aria-checked="' + !!on + '"><i></i></button>';
+    const head = (ic, t, sub) => '<div class="row" style="gap:10px"><span class="ico" style="width:34px;height:34px;border-radius:11px">' + I(ic, 18, '#0B7F7B') + '</span><b class="grow" style="font-size:17px">' + t + '</b></div>' + (sub ? '<p class="small muted" style="margin:6px 0 0">' + sub + '</p>' : '');
+    const kv = (k, v, id, more) => '<' + (id ? 'button type="button" id="' + id + '"' : 'div') + ' class="row between" style="width:100%;min-height:52px;border:0;border-bottom:1px solid #F0EBE1;background:none;padding:0;color:inherit;text-align:right;gap:10px"><span class="muted">' + k + '</span><span class="row" style="gap:6px;font-weight:700;min-width:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + v + '</span>' + (id ? I('chev', 16, '#9FB3C4', 2.4) : '') + (more || '') + '</span></' + (id ? 'button' : 'div') + '>';
+    const rate = s.rating_count ? '★ <span class="num">' + (s.rating_sum / s.rating_count).toFixed(1) + '</span> <span class="tiny muted">(' + s.rating_count + ')</span>' : '<span class="muted" style="font-weight:600">ما وصل تقييم بعد</span>';
+    const stat = (id, lbl) => '<div class="col" style="align-items:center;gap:2px;min-width:0"><b class="t num" id="' + id + '" style="font-size:22px;color:#0F2A44">…</b><span class="tiny muted" style="text-align:center">' + lbl + '</span></div>';
+    const quick = (id, ic, t, bg) => '<button type="button" id="' + id + '" class="col" style="align-items:center;gap:8px;border:0;background:#fff;border-radius:20px;padding:14px 4px;box-shadow:var(--shadow);color:#0F2A44;font-weight:700;font-size:14px"><span style="width:46px;height:46px;border-radius:16px;background:' + bg + ';display:flex;align-items:center;justify-content:center">' + I(ic, 22, '#0F2A44') + '</span>' + t + '</button>';
+    const pic = (id, w, h, url, ic, t, sub) => '<button type="button" id="' + id + '" class="photo" style="width:' + w + ';height:' + h + 'px;border-radius:20px;flex-direction:column;gap:4px;font-weight:700;color:#0B7F7B;flex:none;' + (url ? 'background-image:url(\'' + esc(url) + '\');border:0' : 'border:2px dashed #1BB5B0;background-color:#F1FAF9') + '">' + (url ? '' : I(ic, 24, '#0B7F7B') + '<span>' + t + '</span><span class="tiny muted" style="font-weight:500">' + sub + '</span>') + '</button>';
+    const preTxt = () => 'ويوصله أول ما تفتح — يرنّلك وقتها';
+    const root = A.view(
+      '<div class="hdr-navy" style="padding-bottom:96px"><div class="row" style="gap:14px;position:relative">' +
+        '<span style="border-radius:22px;box-shadow:0 0 0 4px rgba(255,255,255,.12);display:inline-flex;flex:none">' + A.logoBox(s, 62, 20) + '</span>' +
+        '<span class="grow" style="min-width:0"><h1 class="t t2" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.name) + '</h1><span class="small" style="color:#B9CCDB">' + esc(A.TYPES[s.type] || 'محل') + ' · محلي</span></span>' +
+        '<span class="pill" style="flex:none;background:' + (s.is_open ? '#1BB5B0;color:#0F2A44' : '#C2410C;color:#fff') + '">' + (s.is_open ? 'مفتوح' : 'مسدود') + '</span></div>' +
+        '<svg viewBox="0 0 400 40" preserveAspectRatio="none" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:40px;opacity:.18"><path d="M0 20q50-16 100 0t100 0t100 0t100 0" fill="none" stroke="#1BB5B0" stroke-width="6"/></svg></div>' +
+      '<div class="pad overlap col" style="gap:14px;margin-top:-74px">' +
+      // الأرقام
+      '<div class="card" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:16px 8px">' + stat('st1', 'طلبات اليوم') + stat('st2', 'مبيعات اليوم') + stat('st3', 'الأكلات') + '<div class="col" style="align-items:center;gap:2px"><b class="t" style="font-size:22px;color:#E0A21B">' + (s.rating_count ? '★' + (s.rating_sum / s.rating_count).toFixed(1) : '—') + '</b><span class="tiny muted">تقييمك</span></div></div>' +
+      // أزرار سريعة
+      '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">' + quick('qo', 'receipt', 'الطلبات', '#E3F6F4') + quick('qm', 'fork', 'المنيو', '#FBF3D9') + quick('qc', 'grid', 'الأقسام', '#E7EEF6') + quick('qs', 'people', 'الموظفين', '#FDEEE6') + '</div>' +
+      // بيانات المحل
+      '<div class="card" style="padding:16px 18px 6px">' + head('shop', 'بيانات المحل') +
+        '<div class="mt">' + kv('اسم المحل', esc(s.name), 'nmE') + kv('النوع', esc(A.TYPES[s.type] || 'محل')) + kv('تقييم الزبائن', rate) + kv('رقم المحل', s.phone ? '<span class="num">' + esc(A.showPhone(s.phone)) + '</span>' : '—') +
+        kv('المكان', s.lat ? '<span style="color:#0B7F7B">تحدّد ✓</span>' : '<span style="color:#C2410C">ما تحدّد</span>', 'locE') +
+        '<div class="row between" style="min-height:58px;gap:10px"><span><b>يستقبل طلبات</b><br><span class="tiny muted">' + (s.is_open ? 'المحل مفتوح للزبائن هسه' : 'الزبائن يشوفوه مسدود') + '</span></span>' + sw('op2', s.is_open) + '</div></div></div>' +
+      // الإشعارات والرنة
+      A.alertsCard('حتى ترن الطلبات حتى لو التطبيق مسدود') +
+      // الدوام
+      '<div class="card">' + head('clock', 'الدوام') +
+        '<div class="row mt" style="gap:8px"><button type="button" class="chip' + (!two ? ' on' : '') + '" data-two="0">دوام واحد</button><button type="button" class="chip' + (two ? ' on' : '') + '" data-two="1">دوامين — أعزل الظهر</button></div>' +
+        '<p class="lbl" id="l1" style="margin:12px 0 0">' + (two ? '☀️ دوام الصبح' : '') + '</p><div class="row" style="gap:8px">' + tf('ot', 'يفتح', s.open_time || '10:00') + tf('ct', 'يسكّر', s.close_time || '23:00') + '</div>' +
+        '<div id="sh2" style="' + (two ? '' : 'display:none') + '"><p class="lbl" style="margin:10px 0 0">🌙 دوام العصر</p><div class="row" style="gap:8px">' + tf('ot2', 'يرجع يفتح', s.open2 || '16:00') + tf('ct2', 'يسكّر', s.close2 || '23:00') + '</div></div>' +
+        '<p class="lbl" style="margin:12px 0 6px">أيام الدوام — دوس اليوم حتى تشغّله أو تطفيه</p><div class="row between">' + DAYS.map(([t, d]) => '<button class="dy" data-d="' + d + '" style="width:38px;height:38px;border-radius:50%;border:0;font-weight:700;' + ((s.open_days || []).includes(d) ? 'background:#0F2A44;color:#fff' : 'background:#F4F1EA;color:#6B7E90') + '">' + t + '</button>').join('') + '</div>' +
+        '<div class="row mt" style="gap:10px;border-top:1px solid #F0EBE1;padding-top:12px"><span class="grow"><b>وقت التجهيز</b><br><span class="tiny muted">الزبون يشوفه قبل ما يطلب</span></span><button class="icon-btn" id="pm" aria-label="نقّص">' + I('minus', 18, '#0F2A44', 2.6) + '</button><span style="min-width:48px;text-align:center"><b class="t num" id="pv" style="font-size:24px">' + s.prep_minutes + '</b><br><span class="tiny muted">دقيقة</span></span><button class="icon-btn" id="pp" aria-label="زيد">' + I('plus', 18, '#0F2A44', 2.6) + '</button></div>' +
+        '<button class="btn mt" id="sv">احفظ الدوام</button>' +
+        '<p class="tiny muted" style="margin:8px 0 0">برّا هالأوقات المحل يطلع «مسدود» للزبون وحده. ومفتاح «يستقبل طلبات» فوك يسدّه بأي وقت.</p></div>' +
+      // الطلب المسبق
+      '<div class="card">' + head('doc', 'الطلب المسبق', 'الزبون يطلب منك لوقت ثاني — شغّل اللي يناسبك') +
+        '<div class="row mt" style="gap:12px;background:#F4F1EA;border-radius:18px;padding:12px"><span style="font-size:24px">🌙</span><span class="grow"><b>يطلب والمحل مسدود</b><br><span class="tiny muted">' + preTxt() + '</span></span>' + sw('pc', s.pre_closed !== false) + '</div>' +
+        '<div class="row mt" style="gap:12px;background:#F4F1EA;border-radius:18px;padding:12px"><span style="font-size:24px">📅</span><span class="grow"><b>حجز بيوم وساعة</b><br><span class="tiny muted">يختار الوقت من دوامك، لحد يومين</span></span>' + sw('ps', s.pre_sched !== false) + '</div>' +
+        '<p class="tiny muted" style="margin:10px 0 0">الطلب المحجوز يرنّلك قبل وقته بـ (وقت التجهيز + 15 دقيقة).</p></div>' +
+      // المكان على الخريطة
+      '<div class="card">' + head('map', 'مكان المحل على الخريطة') +
+        (s.lat ? '' : '<div class="row mt" style="gap:8px;background:#FDEEE6;border-radius:14px;padding:10px 12px;color:#C2410C">' + I('info', 18, '#C2410C') + '<span class="small" style="font-weight:600">ما حددت مكان محلك — السائق راح يتأخر يلگاك</span></div>') +
+        '<div id="mp" class="mt" style="height:170px;border-radius:18px;overflow:hidden;background:#E3F6F4;display:flex;align-items:center;justify-content:center">' + I('shop', 30, '#0B7F7B') + '</div>' +
+        '<button class="btn mt" id="locB">' + I('pin', 18, '#fff') + (s.lat ? 'غيّر مكان المحل' : 'حدّد مكان محلك') + '</button></div>' +
+      // الصور
+      '<div class="card">' + head('cam', 'صور المحل', 'تنحفظ وحدها من تختارها') +
+        '<div class="row mt" style="gap:12px;align-items:stretch">' + pic('lgP', '96px', 96, s.logo_url, 'shop', 'الشعار', '') + '<span class="grow col" style="justify-content:center"><b>الشعار</b><span class="small muted">يطلع للزبائن بقائمة المحلات</span></span></div>' +
+        '<div class="mt">' + pic('cvP', '100%', 130, s.cover_url, 'cam', 'صورة الغلاف', 'تطلع فوك صفحة محلك — غير عن الشعار') + '</div></div>' +
+      // اطلب لنفسك
+      '<button type="button" id="cust" class="row" style="width:100%;border:0;border-radius:22px;padding:16px;gap:14px;text-align:right;background:#0F2A44;color:#fff;box-shadow:var(--shadow)"><span style="width:48px;height:48px;border-radius:16px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;flex:none">' + I('bag', 24, '#0F2A44') + '</span><span class="grow"><b style="font-size:17px">' + (PM.owner ? 'اطلب لنفسك' : 'رجوع للتطبيق') + '</b><br><span class="small" style="color:#B9CCDB">' + (PM.owner ? 'تگدر تطلب أكل من أي محل بنفس حسابك' : 'تطلب كزبون بنفس حسابك') + '</span></span>' + I('chev', 20, '#B9CCDB', 2.4) + '</button>' +
+      // الباقي
+      '<div class="card" style="padding:4px 18px">' +
+        rowBtn('lg', 'doc', 'سجل التعديلات', 'منو غيّر سعر أو خلّص أكلة، وشوكت') +
+        ((S.shopList || []).length > 1 ? rowBtn('sw', 'grid', 'بدّل المحل', (S.shopList || []).length + ' محلات') : '') +
+        A.supportRow('sup') + A.passRow('pwr') +
+        '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><span class="grow"><b>اطلع من الحساب</b></span></button>' + A.deleteRow('dlr') + '</div>' +
+      '<p class="tiny muted" style="text-align:center;margin:4px 0 10px">فرات · نسخة <span class="num">' + esc(window.FOURAT.VERSION || '') + '</span></p></div>', 'shop');
+    // الأرقام: طلبات ومبيعات اليوم + عدد الأكلات
+    (async () => {
+      try {
+        const [os, mn] = await Promise.all([A.api.shopOrders(s.id, 1).catch(() => []), A.api.menu(s.id).catch(() => null)]);
+        const day = new Date(); day.setHours(0, 0, 0, 0);
+        const today = (os || []).filter(o => new Date(o.created_at) >= day && !['cancelled', 'rejected'].includes(o.status));
+        const set = (id, v) => { const e = A.$('#' + id, root); if (e) e.textContent = v };
+        set('st1', today.length); set('st2', today.reduce((a, o) => a + (o.items_total || 0), 0) >= 1000 ? fmt(Math.round(today.reduce((a, o) => a + (o.items_total || 0), 0) / 1000)) + 'k' : fmt(today.reduce((a, o) => a + (o.items_total || 0), 0)));
+        set('st3', mn && mn.prods ? mn.prods.length : '—');
+      } catch (e) { }
+    })();
+    // الخريطة الصغيرة
+    if (s.lat) A.makeMap(A.$('#mp', root), s.lat, s.lng, 16).then(m => { try { m.dragging.disable(); m.touchZoom.disable(); m.scrollWheelZoom.disable(); m.doubleClickZoom.disable(); window.L.marker([s.lat, s.lng]).addTo(m) } catch (e) { } }).catch(() => { });
     let prep = s.prep_minutes, days = (s.open_days || []).slice();
+    const flip = async (id, key) => { const b = A.$('#' + id, root); const v = !b.classList.contains('on'); b.classList.toggle('on', v); try { S.shop = await A.api.updateShop(s.id, { [key]: v }); Object.assign(s, S.shop); A.toast(v ? 'تشغّل ✓' : 'انطفى') } catch (e) { b.classList.toggle('on', !v); A.fail(e) } };
+    A.$('#pc', root).onclick = () => flip('pc', 'pre_closed');
+    A.$('#ps', root).onclick = () => flip('ps', 'pre_sched');
+    A.$('#op2', root).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { is_open: !s.is_open }); A.render() } catch (e) { A.fail(e) } };
+    A.$('#qo', root).onclick = () => A.go('/s/orders');
+    A.$('#qm', root).onclick = () => A.go('/s/menu');
+    A.$('#qc', root).onclick = () => { S._openCats = true; A.go('/s/menu') };
+    A.$('#qs', root).onclick = () => A.go('/s/staff');
+    A.$('#nmE', root).onclick = () => A.sheet('<h2 class="t t2">اسم المحل</h2><label class="field mt"><input id="nm" maxlength="60" value="' + esc(s.name) + '"></label><button class="btn mt" id="sv2">احفظ</button>', (el, close) => {
+      A.$('#sv2', el).onclick = async () => { const n = A.$('#nm', el).value.trim(); if (n.length < 2) return A.toast('اكتب اسم المحل', true); try { S.shop = await A.api.updateShop(s.id, { name: n }); close(); A.render() } catch (e) { A.fail(e) } };
+    });
+    const pickLoc = async () => { const p = await A.pickLocation(s.lat, s.lng, 'حط الدبوس على باب المحل'); if (!p) return; try { await A.api.shopSetLocation(s.id, p[0], p[1]); S.shop = Object.assign({}, s, { lat: p[0], lng: p[1] }); A.toast('انحفظ المكان ✓'); A.render() } catch (e) { A.fail(e) } };
+    A.$('#locE', root).onclick = pickLoc; A.$('#locB', root).onclick = pickLoc;
+    const upPic = (id, key, max) => A.$('#' + id, root).onclick = async () => { try { const u = await A.uploadPhoto('pics', { max }); if (!u) return; S.shop = await A.api.updateShop(s.id, { [key]: u }); A.toast('انحفظت ✓'); A.render() } catch (e) { A.fail(e) } };
+    upPic('lgP', 'logo_url', 600); upPic('cvP', 'cover_url', 1400);
     A.$$('[data-two]', root).forEach(b => b.onclick = () => { two = b.dataset.two === '1'; A.$$('[data-two]', root).forEach(x => x.classList.toggle('on', x === b)); A.$('#sh2', root).style.display = two ? '' : 'none'; A.$('#l1', root).textContent = two ? '☀️ دوام الصبح' : '' });
     A.$('#pm', root).onclick = () => { prep = Math.max(5, prep - 5); A.$('#pv', root).textContent = prep };
     A.$('#pp', root).onclick = () => { prep = Math.min(120, prep + 5); A.$('#pv', root).textContent = prep };
     A.$$('.dy', root).forEach(b => b.onclick = () => { const d = Number(b.dataset.d); days = days.includes(d) ? days.filter(x => x !== d) : days.concat(d); b.style.background = days.includes(d) ? '#0F2A44' : '#F4F1EA'; b.style.color = days.includes(d) ? '#fff' : '#6B7E90' });
-    A.$('#op2', root).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { is_open: !s.is_open }); A.render() } catch (e) { A.fail(e) } };
     A.$('#sv', root).onclick = async () => {
       const v = id => A.$(id, root).value, o1 = v('#ot'), c1 = v('#ct'), o2 = v('#ot2'), c2 = v('#ct2');
       if (!o1 || !c1) return A.toast('اكتب وقت الفتح والتسكير', true);
@@ -506,19 +605,10 @@
         if (m(o2) < m(c1)) return A.toast('دوام العصر لازم يبدي بعد ما يخلص الصبح', true);
       }
       if (!days.length) return A.toast('اختار يوم واحد على الأقل', true);
-      try { S.shop = await A.api.updateShop(s.id, { prep_minutes: prep, open_time: o1, close_time: c1, open2: two ? o2 : null, close2: two ? c2 : null, open_days: days }); A.toast('انحفظت') } catch (e) { A.fail(e) }
+      try { S.shop = await A.api.updateShop(s.id, { prep_minutes: prep, open_time: o1, close_time: c1, open2: two ? o2 : null, close2: two ? c2 : null, open_days: days }); A.toast('انحفظ الدوام ✓') } catch (e) { A.fail(e) }
     };
-    A.$('#info', root).onclick = () => {
-      const d = { logo_url: s.logo_url, cover_url: s.cover_url };
-      A.sheet('<h2 class="t t2">معلومات المحل</h2><div class="row mt"><button id="lg" class="photo" style="width:78px;height:78px;border-radius:22px;flex:none;' + (d.logo_url ? 'background-image:url(\'' + esc(d.logo_url) + '\')' : 'border:2px dashed #0B7F7B') + '">' + (d.logo_url ? '' : I('cam', 24, '#0B7F7B')) + '</button><label class="field grow"><input id="nm" value="' + esc(s.name) + '" placeholder="اسم المحل"></label></div>' +
-        '<button id="cv" class="photo mt" style="width:100%;height:120px;border-radius:20px;flex-direction:column;font-weight:600;' + (d.cover_url ? 'background-image:url(\'' + esc(d.cover_url) + '\')' : 'border:2px dashed #0B7F7B') + '">' + (d.cover_url ? '' : I('cam', 26, '#0B7F7B') + 'صورة الغلاف') + '</button><button class="btn mt" id="sv2">احفظ</button>', (el, close) => {
-          const up = (id, key, max) => A.$(id, el).onclick = async () => { try { const u = await A.uploadPhoto('pics', { max }); if (u) { d[key] = u; const b = A.$(id, el); b.style.backgroundImage = 'url("' + u + '")'; b.innerHTML = ''; b.style.border = '0' } } catch (e) { A.fail(e) } };
-          up('#lg', 'logo_url', 600); up('#cv', 'cover_url', 1400);
-          A.$('#sv2', el).onclick = async () => { try { S.shop = await A.api.updateShop(s.id, { name: A.$('#nm', el).value.trim() || s.name, logo_url: d.logo_url, cover_url: d.cover_url }); close(); A.render() } catch (e) { A.fail(e) } };
-        });
-    };
-    A.$('#stf', root).onclick = () => A.go('/s/staff');
     A.$('#lg', root).onclick = () => A.go('/s/log');
+    A.bindAlertsCard(root, 'shop');
     bindTail(root);
   });
   function bindTail(root) {

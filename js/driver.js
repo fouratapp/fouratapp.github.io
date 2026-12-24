@@ -254,6 +254,8 @@
     const all = (await A.api.driverOrders()).filter(o => o.status === 'delivered');
     const month = all.filter(o => new Date(o.delivered_at).getMonth() === new Date().getMonth());
     const days = new Set(month.map(o => new Date(o.delivered_at).toDateString())).size;
+    const kv = (k, v) => '<div class="row between" style="min-height:50px;border-bottom:1px solid #F0EBE1;gap:10px"><span class="muted">' + k + '</span><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + v + '</b></div>';
+    const mail = S.user && S.user.email && !/@users\.fourat\.app$/.test(S.user.email) ? S.user.email : '';
     const root = A.view('<div class="hdr-navy" style="padding-bottom:84px"><div class="row" style="position:relative;gap:14px"><span class="photo" style="width:72px;height:72px;border-radius:50%;border:3px solid #fff;flex:none;' + (d.photo_url ? 'background-image:url(\'' + esc(d.photo_url) + '\')' : 'background:#1BB5B0') + '">' + (d.photo_url ? '' : '<span class="t t1" style="color:#0F2A44">' + esc((d.full_name || 'س')[0]) + '</span>') + '</span>' +
       '<span class="grow"><span class="t t2" style="display:block">' + esc(d.full_name) + '</span><span class="num muted">' + esc(A.showPhone(p.phone)) + '</span></span><span class="pill" style="background:rgba(255,255,255,.12);color:#fff;height:34px">' + I(d.vehicle === 'car' ? 'car' : 'moto', 18, '#1BB5B0') + (d.vehicle === 'car' ? 'سيارة' : 'ماطور') + '</span></div></div>' +
       '<div class="pad col" style="gap:14px;margin-top:-62px;position:relative">' +
@@ -261,11 +263,20 @@
       '<div id="lvl"></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + month.length + '</b><br><span class="small muted">توصيلة هذا الشهر</span></div><div class="card" style="text-align:center"><b class="t num" style="font-size:30px">' + days + '</b><br><span class="small muted">يوم شغل</span></div></div>' +
       '<div class="card"><div class="row">' + I('doc', 20, '#0B7F7B') + '<b class="grow">أوراقي</b><span class="pill tq">كلها تمام</span></div>' + ['الهوية', 'بطاقة السكن', d.vehicle === 'car' ? 'صورة السيارة' : 'صورة الماطور'].map(t => '<div class="row" style="height:40px;border-bottom:1px solid #F0EBE1"><span style="width:26px;height:26px;border-radius:50%;background:#E3F6F4;display:flex;align-items:center;justify-content:center">' + I('check', 14, '#0B7F7B', 3) + '</span><span class="grow">' + t + '</span><span class="small" style="color:#0B7F7B;font-weight:600">مقبولة</span></div>').join('') + '</div>' +
-      '<div class="card" style="padding:4px 18px">' + A.supportRow('sup') + A.passRow('pwr') + '<button class="list-row" id="cust" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('bag', 20, '#0B7F7B') + '</span><b class="grow">اطلب كزبون</b>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' +
+      // حسابي (مثل واصل): الاسم، الرقم، المركبة، النسخة
+      '<div class="card" style="padding:16px 18px 6px"><div class="row" style="gap:10px"><span class="ico" style="width:34px;height:34px;border-radius:11px">' + I('user', 18, '#0B7F7B') + '</span><b class="grow" style="font-size:17px">حسابي</b></div><div class="mt">' +
+        kv('الاسم', esc(d.full_name || '—')) + kv('رقم الموبايل', p.phone ? '<span class="num">' + esc(A.showPhone(p.phone)) + '</span>' : '—') + (mail ? kv('الجيميل', '<span class="num" style="font-weight:600">' + esc(mail) + '</span>') : '') +
+        kv('المركبة', d.vehicle === 'car' ? '🚗 سيارة' : '🛵 ماطور') + '<div class="row between" style="min-height:50px;gap:10px"><span class="muted">النسخة</span><b class="num">' + esc(window.FOURAT.VERSION || '') + '</b></div></div></div>' +
+      // اطلب لنفسك
+      '<button type="button" id="cust" class="row" style="width:100%;border:0;border-radius:22px;padding:16px;gap:14px;text-align:right;background:#0F2A44;color:#fff;box-shadow:var(--shadow)"><span style="width:48px;height:48px;border-radius:16px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;flex:none">' + I('bag', 24, '#0F2A44') + '</span><span class="grow"><b style="font-size:17px">اطلب لنفسك</b><br><span class="small" style="color:#B9CCDB">تگدر تطلب أكل من أي محل بنفس حسابك</span></span>' + I('chev', 20, '#B9CCDB', 2.4) + '</button>' +
+      // الإشعارات والرنة
+      A.alertsCard('حتى يرن الموبايل بالمشاوير حتى لو التطبيق مسدود') +
+      '<div class="card" style="padding:4px 18px">' + A.supportRow('sup') + A.passRow('pwr') +
       '<button class="list-row" id="out" style="width:100%;border:0;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('out', 20, '#C2410C') + '</span><b class="grow">اطلع من الحساب</b></button>' + A.deleteRow('dlr') + '</div></div>', 'driver');
     A.$('#on', root).onclick = async () => { try { await A.api.setOnline(!d.online); d.online = !d.online; d.online ? startWatch() : stopWatch(); A.render() } catch (e) { if (A.boxErr && A.boxErr(e, () => A.$('#on', root).click())) return; A.fail(e) } };
     A.api.driverStats().then(k => { S.driver.level = k.level; const box = A.$('#lvl', root); if (box) box.innerHTML = levelCard(k) }).catch(() => { });
     A.bindSupportRow(root, 'sup', 'driver'); A.bindPassRow(root, 'pwr'); A.bindDeleteRow(root, 'dlr');
+    A.bindAlertsCard(root, 'driver');
     A.$('#cust', root).onclick = () => { stopWatch(); A.setRole('customer'); A.afterLogin() };
     A.$('#out', root).onclick = async () => { try { if (d.online) await A.api.setOnline(false) } catch (e) { } stopWatch(); A.logout() };
   });
