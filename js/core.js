@@ -580,7 +580,7 @@
     return '<nav class="nav" aria-label="القائمة">' + items.map(([p, ic, t]) => {
       const on = cur === p || cur.startsWith(p + '/');
       return '<button type="button" data-go="' + p + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '><span class="nb">' +
-        I(ic, on ? 22 : 24, on ? '#fff' : '#4A5F74', on ? 2.2 : 2) + '</span>' + t + (badge[p] ? '<span class="dot num">' + badge[p] + '</span>' : '') + '</button>';
+        I(ic, on ? 22 : 24, on ? '#fff' : '#4A5F74', on ? 2.2 : 2) + '</span><span class="nl">' + t + '</span>' + (badge[p] ? '<span class="dot num">' + badge[p] + '</span>' : '') + '</button>';
     }).join('') + '</nav>';
   }
   function home() {

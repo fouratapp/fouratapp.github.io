@@ -74,11 +74,11 @@ textarea.area{width:100%;min-height:84px;border:0;border-radius:16px;background:
 .overlap{margin-top:-50px;position:relative}
 .watermark{position:absolute;opacity:.08;pointer-events:none}
 /* bottom nav */
-.nav{position:fixed;bottom:calc(12px + var(--safe-b));left:50%;transform:translateX(-50%);width:calc(min(480px,100%) - 28px);height:76px;padding:0 8px;border-radius:26px;background:#fff;border:1px solid #E8E1D4;box-shadow:0 -4px 20px rgba(15,42,68,.08);display:flex;align-items:center;justify-content:space-around;z-index:40}
-.nav button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--grey);font-size:12px;min-width:58px;position:relative}
+.nav{position:fixed;bottom:calc(12px + var(--safe-b));left:50%;transform:translateX(-50%);width:calc(min(480px,100%) - 28px);height:76px;padding:0 6px;gap:2px;border-radius:26px;background:#fff;border:1px solid #E8E1D4;box-shadow:0 -4px 20px rgba(15,42,68,.08);display:flex;align-items:center;justify-content:space-around;z-index:40}
+.nav button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--grey);font-size:12px;flex:1 1 0;min-width:0;max-width:76px;position:relative}.nav .nl{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav button .nb{height:36px;display:flex;align-items:center;justify-content:center}
 .nav button.on{color:var(--navy);font-weight:600}
-.nav button.on .nb{width:60px;border-radius:999px;background:var(--navy)}
+.nav button.on .nb{width:100%;max-width:60px;border-radius:999px;background:var(--navy)}
 .nav .dot{position:absolute;top:-3px;left:12px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--tq);color:var(--navy);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
 /* sheet / toast / loading */
 .scrim{position:fixed;inset:0;background:rgba(15,42,68,.45);z-index:80;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
@@ -125,26 +125,26 @@ textarea.area{width:100%;min-height:84px;border:0;border-radius:16px;background:
 <body>
 <div id="app"><div class="spin" style="margin-top:45vh"></div></div>
 <div id="toast"></div>
-<script src="vendor/supabase.js?v=1161"></script>
-<script src="js/config.js?v=1161"></script>
-<script src="js/icons.js?v=1161"></script>
-<script src="js/scenes.js?v=1161"></script>
-<script src="js/core.js?v=1161"></script>
-<script src="js/mock.js?v=1161"></script>
-<script src="js/auth.js?v=1161"></script>
-<script src="js/customer.js?v=1161"></script>
-<script src="js/shop.js?v=1161"></script>
-<script src="js/driver.js?v=1161"></script>
-<script src="js/admin.js?v=1161"></script>
-<script src="js/admin2.js?v=1161"></script>
-<script src="js/support.js?v=1161"></script>
-<script src="js/more.js?v=1161"></script>
-<script src="js/tools.js?v=1161"></script>
-<script src="js/coupons.js?v=1161"></script>
-<script src="js/errands.js?v=1161"></script>
-<script src="js/insights.js?v=1161"></script>
-<script src="js/invoices.js?v=1161"></script>
-<script src="js/boxes.js?v=1161"></script>
+<script src="vendor/supabase.js?v=1162"></script>
+<script src="js/config.js?v=1162"></script>
+<script src="js/icons.js?v=1162"></script>
+<script src="js/scenes.js?v=1162"></script>
+<script src="js/core.js?v=1162"></script>
+<script src="js/mock.js?v=1162"></script>
+<script src="js/auth.js?v=1162"></script>
+<script src="js/customer.js?v=1162"></script>
+<script src="js/shop.js?v=1162"></script>
+<script src="js/driver.js?v=1162"></script>
+<script src="js/admin.js?v=1162"></script>
+<script src="js/admin2.js?v=1162"></script>
+<script src="js/support.js?v=1162"></script>
+<script src="js/more.js?v=1162"></script>
+<script src="js/tools.js?v=1162"></script>
+<script src="js/coupons.js?v=1162"></script>
+<script src="js/errands.js?v=1162"></script>
+<script src="js/insights.js?v=1162"></script>
+<script src="js/invoices.js?v=1162"></script>
+<script src="js/boxes.js?v=1162"></script>
 <script>App.start()</script>
 </body>
 </html>

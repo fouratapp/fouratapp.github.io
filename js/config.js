@@ -12,7 +12,7 @@ window.FOURAT = {
   },
   VAPID: 'BALJGNCrna2ye3JlC2mbIuYBBZ4nVWwlQmVilGeNw78Q8mqc4A0dOdU-THF1ntik7cNz0TGmzGcJRKFBRUG_2Rs',
   CENTER: [34.3684, 41.9829],     // مركز عانة
-  VERSION: '1.16.1',
+  VERSION: '1.16.2',
   AUTH: 'email',                  // الدخول برمز على الجيميل، وبعدها يكتب رقمه (1.13.0)
   OTP_LEN: 6,                     // طول رمز الجيميل (نفس إعداد Supabase: Email OTP Length)
   NO_OTP: false
