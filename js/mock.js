@@ -196,13 +196,23 @@
     async sendCode(phone) { await wait(300); if (!phone) err('رقم غلط'); return { test_code: '1234' } },
     async quickLogin(phone) { return M.verifyCode(phone, '1234') },
     // الدخول بالجيميل (الرمز بالتجربة 123456)
-    async emailCode(email) { await wait(300); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email || '')) err('اكتب الجيميل صحيح، مثل ali@gmail.com'); return { test_code: '123456' } },
-    async verifyEmail(email, code) {
+    async emailCode(email, create) { await wait(300); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email || '')) err('اكتب الجيميل صحيح، مثل ali@gmail.com'); if (create === false && !db.profiles.find(x => x.email === email)) err('هذا الجيميل ما مسجّل — دوس «سجّل هسه» وسوّي حساب'); return { test_code: '123456' } },
+    async verifyEmail(email, code, kind) {
       await wait(300); if (code !== '123456') err('الرمز غلط أو انتهى — اطلب رمز جديد');
       let p = db.profiles.find(x => x.email === email);
-      if (!p) { p = { id: uid(), email, phone: null, name: null, is_admin: false, blocked: false, created_at: now() }; db.profiles.push(p) }
+      if (!p) { const pend = (db.pendingSign || {})[email]; p = { id: uid(), email, phone: null, name: pend ? pend.name : null, pw: pend ? pend.pw : null, is_admin: false, blocked: false, created_at: now() }; db.profiles.push(p) }
+      else if (kind === 'signup' && (db.pendingSign || {})[email] && !p.pw) p.pw = db.pendingSign[email].pw;
+      if (db.pendingSign) delete db.pendingSign[email];
       db.session = p.id; save(); return true;
     },
+    async emailLogin(email, pw) { await wait(250); const p = db.profiles.find(x => x.email === email); if (!p || !p.pw || p.pw !== pw) err('الجيميل أو كلمة المرور غلط — إذا دخلت قبل بالرمز، دوس «نسيت كلمة المرور؟»'); db.session = p.id; save(); return true },
+    async emailSignUp(email, pw, name) {
+      await wait(300); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email || '')) err('اكتب الجيميل صحيح، مثل ali@gmail.com');
+      if ((pw || '').length < 6) err('كلمة المرور لازم 6 حروف أو أرقام على الأقل');
+      if (db.profiles.find(x => x.email === email)) err('هذا الجيميل مسجّل من قبل — ادخل بكلمة المرور، أو دوس «نسيت كلمة المرور؟»');
+      db.pendingSign = db.pendingSign || {}; db.pendingSign[email] = { pw, name }; save(); return { test_code: '123456' };
+    },
+    async resendSignup() { await wait(200); return { test_code: '123456' } },
     async setMyPhone(phone, name) {
       const u = me(); if (!u) err('لازم تسجّل دخول');
       let d = String(phone || '').replace(/\D/g, '').replace(/^(00)?964/, '').replace(/^0/, '');
@@ -211,7 +221,7 @@
       const other = db.profiles.find(x => x.phone === ph && x.id !== u.id);
       if (other) {
         // نسخة التجربة بس: الحسابات الجاهزة (0001–0004) تنربط بالجيميل حتى تجرّب الإدارة والمحل والسائق
-        if (!other.email && /^964770000000\d$/.test(ph) && !u.phone) { other.email = u.email; db.profiles = db.profiles.filter(x => x !== u); db.session = other.id; save(); return clone(other) }
+        if (!other.email && /^964770000000\d$/.test(ph) && !u.phone) { other.email = u.email; if (u.pw) other.pw = u.pw; db.profiles = db.profiles.filter(x => x !== u); db.session = other.id; save(); return clone(other) }
         err('هذا الرقم مسجّل بحساب ثاني — إذا هو رقمك، احجي ويّا إدارة فرات');
       }
       u.phone = ph; if (nm) u.name = nm; save(); return clone(u);

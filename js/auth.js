@@ -1,6 +1,6 @@
 // فرات — الدخول والتسجيل
 (function () {
-  // الدخول بالجيميل (FOURAT.AUTH = 'email', من 1.13.0): يكتب جيميله ← يوصله رمز ← يكتب رقم موبايله.
+  // الدخول بالجيميل (FOURAT.AUTH = 'email'): من 1.16.0 جيميل + كلمة مرور؛ حساب جديد = اسم + رقم + جيميل + كلمة، والجيميل يتأكّد برمز مرة وحدة.
   // فحوصات المتصفح (?mock=1 بدون &email=1) تبقى تدخل بالرقم مثل قبل.
   const F = window.FOURAT || {};
   const TEST = /[?&]mock=1/.test(location.search) && !/[?&]email=1/.test(location.search);
@@ -94,33 +94,75 @@
       '<div style="position:relative;margin-top:-30px;background:#fff;border-radius:32px 32px 0 0;padding:24px 20px 30px">' +
       '<h1 class="t t1">هلا بيك</h1><p class="muted" style="margin:4px 0 14px">اختار انت منو، واكتب رقمك</p>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px" role="group" aria-label="انت منو">' + tile('customer', 'زبون', 'bag') + tile('shop', 'محل', 'shop') + tile('driver', 'سائق', 'moto') + '</div>' +
-      (EMAIL ? '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px">' + I('chat', 20, '#0B7F7B') +
-        '<input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com" aria-label="الجيميل" style="font-size:18px;font-weight:600"></label>'
+      (EMAIL ? '<div id="sgx" style="display:none">' +
+          '<label class="field mt" style="height:60px;border-radius:20px">' + I('user', 20, '#0B7F7B') + '<input id="snm" autocomplete="name" placeholder="اسمك" aria-label="اسمك" style="font-size:18px"></label>' +
+          phoneField().replace('id="pn"', 'id="spn"') + '<p class="tiny muted" style="margin:6px 6px 0">رقم موبايلك ضروري — المحل والسائق يتصلون بيك عليه</p></div>' +
+        '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px">' + I('chat', 20, '#0B7F7B') +
+        '<input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com" aria-label="الجيميل" style="font-size:18px;font-weight:600"></label>' +
+        '<label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="epw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye2" class="icon-btn" aria-label="اظهر كلمة المرور" style="width:40px;height:40px;background:none">' + I('info', 18, '#7D8E9E') + '</button></label>' +
+        '<div class="row between" id="fgw" style="padding:8px 4px 0"><span></span><button type="button" id="fgt" class="link" style="background:none;border:0;font-size:14px">نسيت كلمة المرور؟</button></div>'
       : '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px;padding:0 8px 0 16px"><span style="height:44px;padding:0 12px;border-radius:14px;background:#fff;display:flex;align-items:center;font-weight:600">+964</span>' +
       '<input id="ph" type="tel" inputmode="numeric" autocomplete="tel" placeholder="770 000 0000" aria-label="رقم الموبايل" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>') +
       (NO_OTP ? '<div id="pww" style="display:none"><label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye" class="icon-btn" aria-label="اظهر كلمة المرور" style="background:none;width:40px;height:40px">' + I('info', 18, '#7D8E9E') + '</button></label>' +
         '<button type="button" id="forgot" class="link" style="background:none;border:0;padding:8px 4px 0;font-size:14px">نسيت كلمة المرور؟</button></div>' : '') +
-      '<button class="btn mt" id="send" style="height:60px;border-radius:20px">' + (EMAIL ? 'دزلي الرمز على الجيميل' : NO_OTP ? 'ادخل' : 'أرسل الرمز على الواتساب') + ' ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
+      '<button class="btn mt" id="send" style="height:60px;border-radius:20px"><span id="sendT">' + (EMAIL ? 'ادخل' : NO_OTP ? 'ادخل' : 'أرسل الرمز على الواتساب') + '</span> ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
+      (EMAIL ? '<button type="button" id="swm" class="btn ghost mt" style="height:54px;border-radius:20px">ما عندك حساب؟ <b style="color:#0B7F7B">سجّل هسه</b></button>' : '') +
       '<p class="tiny muted" style="text-align:center;margin:12px 0 0">من تدخل، يعني موافق على <a href="#/terms">الشروط</a> و<a href="#/privacy">الخصوصية</a></p>' +
-      (A.MOCK && EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">نسخة تجربة: اكتب أي جيميل، والرمز <b class="num">123456</b><br>وبعدها رقم: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق</p>' : '') +
+      (A.MOCK && EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">نسخة تجربة: «سجّل هسه» بأي جيميل وكلمة مرور، والرمز <b class="num">123456</b><br>والرقم: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق</p>' : '') +
       (A.MOCK && !EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">' + (window.MockAPI && MockAPI.PREVIEW_PW ? 'نسخة تجربة: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق<br>كلمة المرور لكلهم: <b class="num">123456</b>' : 'وضع التجربة: اكتب أي رقم وادخل') + '</p>' : '') + '</div>', false);
     A.$$('.rt', el).forEach(b => b.onclick = () => { role = b.dataset.r; A.$$('.rt', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))) });
     if (EMAIL) {
-      const em = A.$('#em', el), sendE = A.$('#send', el);
+      // الدخول: جيميل + كلمة مرور. حساب جديد: اسم + رقم + جيميل + كلمة مرور، والجيميل يتأكّد برمز مرة وحدة
+      const em = A.$('#em', el), pw = A.$('#epw', el), sendE = A.$('#send', el);
+      let mode = sessionStorage.getItem('fourat.signMode') === 'new' ? 'new' : 'in';
       em.value = A.store.get('lastEmail', '');
+      const paint = () => {
+        A.$('#sgx', el).style.display = mode === 'new' ? '' : 'none';
+        A.$('#fgw', el).style.display = mode === 'new' ? 'none' : '';
+        A.$('#sendT', el).textContent = mode === 'new' ? 'سوّي حسابي' : 'ادخل';
+        pw.placeholder = mode === 'new' ? 'اختار كلمة مرور (6 أو أكثر)' : 'كلمة المرور';
+        pw.autocomplete = mode === 'new' ? 'new-password' : 'current-password';
+        A.$('#swm', el).innerHTML = mode === 'new' ? 'عندك حساب؟ <b style="color:#0B7F7B">ادخل</b>' : 'ما عندك حساب؟ <b style="color:#0B7F7B">سجّل هسه</b>';
+        el.querySelector('h1').textContent = mode === 'new' ? 'حساب جديد' : 'هلا بيك';
+        el.querySelector('h1 + p').textContent = mode === 'new' ? 'اختار انت منو، واكتب معلوماتك' : 'اختار انت منو، وادخل بجيميلك';
+      };
+      paint();
+      A.$('#swm', el).onclick = () => { mode = mode === 'new' ? 'in' : 'new'; sessionStorage.setItem('fourat.signMode', mode); paint() };
+      A.$('#eye2', el).onclick = () => { pw.type = pw.type === 'password' ? 'text' : 'password' };
+      const mailOk = () => { const m = em.value.trim().toLowerCase().replace(/\s+/g, ''); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(m)) { A.toast('اكتب الجيميل صحيح، مثل ali@gmail.com', true); return null } return m };
+      const toCode = (m, kind) => {
+        sessionStorage.setItem('fourat.mailFor', m); sessionStorage.setItem('fourat.mailKind', kind); sessionStorage.setItem('fourat.codeAt', String(Date.now()));
+        A.setRole(role); A.store.set('lastEmail', m); A.go('/mail-code');
+      };
+      // نسيت كلمة المرور (أو حساب قديم بلا كلمة): رمز على الجيميل ← يختار كلمة جديدة
+      A.$('#fgt', el).onclick = async () => {
+        const m = mailOk(); if (!m) return;
+        if (!(await A.ask('ندزلك رمز على الجيميل؟', m + '\nبعدها تختار كلمة مرور جديدة', 'إي، دز'))) return;
+        try { const r = await A.api.emailCode(m, false); if (r && r.test_code) A.toast('رمز التجربة: ' + r.test_code); toCode(m, 'reset') } catch (e) { A.fail(e) }
+      };
       const goE = async () => {
-        const m = em.value.trim().toLowerCase().replace(/\s+/g, '');
-        if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(m)) return A.toast('اكتب الجيميل صحيح، مثل ali@gmail.com', true);
+        const m = mailOk(); if (!m) return;
+        const p = pw.value;
+        if (mode === 'in') {
+          if (!p) return A.toast('اكتب كلمة المرور', true);
+          sendE.disabled = true;
+          try { await A.api.emailLogin(m, p); A.setRole(role); A.store.set('lastEmail', m); sessionStorage.removeItem('fourat.signMode'); await A.afterLogin() }
+          catch (e) { A.fail(e) } finally { sendE.disabled = false }
+          return;
+        }
+        const nm = A.$('#snm', el).value.trim(), ph = A.$('#spn', el).value;
+        if (nm.length < 2) return A.toast('اكتب اسمك', true);
+        if (!A.normPhone(ph)) return A.toast('اكتب رقم موبايلك صحيح، مثل 0770 123 4567', true);
+        if (p.length < 6) return A.toast('كلمة المرور لازم 6 حروف أو أرقام على الأقل', true);
         sendE.disabled = true;
         try {
-          const r = await A.api.emailCode(m);
-          A.setRole(role); A.store.set('lastEmail', m);
-          sessionStorage.setItem('fourat.mailFor', m); sessionStorage.setItem('fourat.codeAt', String(Date.now()));
+          const r = await A.api.emailSignUp(m, p, nm);
+          sessionStorage.setItem('fourat.signName', nm); sessionStorage.setItem('fourat.signPhone', ph);
           if (r && r.test_code) A.toast('رمز التجربة: ' + r.test_code);
-          A.go('/mail-code');
+          toCode(m, 'signup');
         } catch (e) { A.fail(e) } finally { sendE.disabled = false }
       };
-      sendE.onclick = goE; em.addEventListener('keydown', e => { if (e.key === 'Enter') goE() });
+      sendE.onclick = goE; [em, pw].forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter') goE() }));
       return;
     }
     const ph = A.$('#ph', el); ph.value = A.store.get('lastPhone', '') ? A.showPhone(A.store.get('lastPhone', '')).slice(1) : '';
@@ -168,7 +210,7 @@
     const el = A.view('<div class="hdr-navy" style="padding-bottom:30px;text-align:center"><div style="display:flex;justify-content:center;margin-top:10px">' + LOGO(64, '#1BB5B0', '#fff', '#1BB5B0') + '</div>' +
       '<h1 class="t t1" style="margin:12px 0 4px">اختار كلمة مرور</h1><p class="muted" style="margin:0">حتى محد يگدر يدخل بحسابك غيرك</p></div>' +
       '<div class="pad col" style="gap:12px;margin-top:18px">' +
-      '<div class="card flat row" style="gap:10px"><span style="font-size:22px">🔒</span><span class="small">كل مرة تدخل لفرات، تكتب رقمك وهاي الكلمة. <b>احفظها زين</b>.</span></div>' +
+      '<div class="card flat row" style="gap:10px"><span style="font-size:22px">🔒</span><span class="small">كل مرة تدخل لفرات، تكتب ' + (EMAIL ? 'جيميلك' : 'رقمك') + ' وهاي الكلمة. <b>احفظها زين</b>.</span></div>' +
       '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أو أكثر)" style="font-size:18px"></label>' +
       '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية" style="font-size:18px"></label>' +
       '<label class="row small" style="gap:8px"><input type="checkbox" id="sh"> اظهر الكلمة</label>' +
@@ -187,10 +229,20 @@
   });
 
   // «غيّر كلمة المرور» من الحساب
-  A.passRow = id => EMAIL ? '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('phone', 20, '#0B7F7B') + '</span><span class="grow"><b>رقم موبايلك</b><br><span class="small muted num" dir="ltr" style="display:inline-block">' + esc(S.profile && S.profile.phone ? A.showPhone(S.profile.phone) : 'ما مكتوب') + '</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : NO_OTP ? '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0B7F7B') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : '';
+  A.passRow = id => EMAIL ? A.passRowPw(id + 'k') + '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('phone', 20, '#0B7F7B') + '</span><span class="grow"><b>رقم موبايلك</b><br><span class="small muted num" dir="ltr" style="display:inline-block">' + esc(S.profile && S.profile.phone ? A.showPhone(S.profile.phone) : 'ما مكتوب') + '</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : NO_OTP ? '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0B7F7B') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : '';
+  A.passRowPw = id => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0B7F7B') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>';
+  const pwSheet = () => A.sheet('<h2 class="t t2">غيّر كلمة المرور</h2><div class="col mt" style="gap:10px"><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="الكلمة الجديدة (6 أو أكثر)"></label><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية"></label><button class="btn" id="sv">احفظ</button></div>', (e2, close) => {
+    A.$('#sv', e2).onclick = async () => {
+      const a = A.$('#p1', e2).value, c = A.$('#p2', e2).value;
+      if (a.length < 6) return A.toast('كلمة المرور لازم 6 حروف أو أرقام على الأقل', true);
+      if (a !== c) return A.toast('الكلمتين مو نفس الشي', true);
+      try { await A.api.setPassword(a); close(); A.toast('تغيّرت كلمة المرور ✓') } catch (e) { A.fail(e) }
+    };
+  });
   A.bindPassRow = (root, id) => {
     const b = A.$('#' + id, root); if (!b) return;
     if (EMAIL) {
+      const k = A.$('#' + id + 'k', root); if (k) k.onclick = pwSheet;
       b.onclick = () => A.sheet('<h2 class="t t2">غيّر رقم موبايلك</h2><p class="small muted" style="margin:4px 0 0">المحل والسائق يتصلون عليه</p>' + phoneField(S.profile && S.profile.phone) + '<button class="btn mt" id="sv">احفظ</button>', (e2, close) => {
         A.$('#sv', e2).onclick = async () => {
           try { S.profile = await A.api.setMyPhone(A.$('#pn', e2).value); close(); A.toast('انحفظ رقمك ✓'); A.render() } catch (e) { A.fail(e) }
@@ -238,7 +290,7 @@
   A.start = async function () {
     await _start();
     if (A.NATIVE && S.user && S.profile && S.profile.phone) A.push.refresh(S.role || 'customer');
-    if (needPhone() && !/^#\/(phone|login|mail-code|terms|privacy)/.test(location.hash)) return A.go('/phone', true);
+    if (needPhone() && !/^#\/(phone|login|mail-code|set-pass|terms|privacy)/.test(location.hash)) return A.go('/phone', true);
     if (NO_OTP && S.user && !/^#\/(set-pass|login|terms|privacy)/.test(location.hash)) {
       try { if (!(await A.api.myPwSet())) A.go('/set-pass', true) } catch (e) { }
     }
@@ -324,7 +376,7 @@
       '<div style="padding:16px"><button class="icon-btn glass" id="bk" aria-label="رجوع">' + I('back', 20, '#fff', 2.6) + '</button></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px 24px;position:relative">' +
       '<span style="width:72px;height:72px;border-radius:24px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;font-size:36px">✉️</span>' +
-      '<div style="text-align:center"><h1 class="t" style="font-size:30px">اكتب الرمز</h1><p style="margin:6px 0 0;color:#B9CCDB">دزيناه على الجيميل<br><b dir="ltr" style="color:#fff;word-break:break-all">' + esc(mail) + '</b></p></div>' +
+      '<div style="text-align:center"><h1 class="t" style="font-size:30px">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'أكّد جيميلك' : 'اكتب الرمز') + '</h1><p style="margin:6px 0 0;color:#B9CCDB">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'مرة وحدة بس — بعدها تدخل بكلمة المرور<br>' : '') + 'دزينا رمز على الجيميل<br><b dir="ltr" style="color:#fff;word-break:break-all">' + esc(mail) + '</b></p></div>' +
       '<div style="position:relative;margin-top:8px"><div id="bx" dir="ltr" style="display:grid;grid-template-columns:repeat(' + OTP_LEN + ',' + W + 'px);gap:8px">' + boxes() + '</div>' +
       // خانة حقيقية شفافة فوك المربعات: حتى يگدر يدوس مطوّل ويلصق، والكيبورد يقترح الرمز
       '<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="' + OTP_LEN + '" aria-label="الرمز" style="position:absolute;inset:0;width:100%;height:100%;opacity:.01;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;text-align:center"></div>' +
@@ -340,7 +392,21 @@
     let busy = false;
     const verify = async () => {
       busy = true;
-      try { await A.api.verifyEmail(mail, code); sessionStorage.removeItem('fourat.mailFor'); await A.afterLogin() }
+      try {
+        const kind = sessionStorage.getItem('fourat.mailKind') || 'email';
+        await A.api.verifyEmail(mail, code, kind);
+        sessionStorage.removeItem('fourat.mailFor'); sessionStorage.removeItem('fourat.signMode');
+        if (kind === 'signup') {
+          // الاسم والرقم اللي كتبهم بالتسجيل
+          const ph = sessionStorage.getItem('fourat.signPhone'), nm = sessionStorage.getItem('fourat.signName');
+          sessionStorage.removeItem('fourat.signPhone'); sessionStorage.removeItem('fourat.signName');
+          await A.loadMe();
+          if (ph && !(S.profile && S.profile.phone)) { try { S.profile = await A.api.setMyPhone(ph, nm) } catch (e) { A.fail(e) } }
+          return A.afterLogin();
+        }
+        if (kind === 'reset') { await A.loadMe(); return A.go('/set-pass', true) }
+        await A.afterLogin();
+      }
       catch (e) { A.fail(e); code = ''; redraw(); try { navigator.vibrate && navigator.vibrate(200) } catch (x) { } }
       busy = false;
     };
@@ -369,7 +435,7 @@
       if (left > 0) rs.innerHTML = 'تگدر تطلبه مرة ثانية بعد <b class="num" style="color:#fff">0:' + String(left).padStart(2, '0') + '</b>';
       else rs.innerHTML = '<button class="link" id="again" style="color:#1BB5B0">ما وصلك؟ دزه مرة ثانية</button>';
       const ag = A.$('#again', el); if (ag) ag.onclick = async () => {
-        try { const r = await A.api.emailCode(mail); sessionStorage.setItem('fourat.codeAt', String(Date.now())); A.toast(r && r.test_code ? 'رمز التجربة: ' + r.test_code : 'دزيناه مرة ثانية') } catch (e) { A.fail(e) }
+        try { const kind = sessionStorage.getItem('fourat.mailKind'); const r = kind === 'signup' ? await A.api.resendSignup(mail) : await A.api.emailCode(mail, false); sessionStorage.setItem('fourat.codeAt', String(Date.now())); A.toast(r && r.test_code ? 'رمز التجربة: ' + r.test_code : 'دزيناه مرة ثانية') } catch (e) { A.fail(e) }
       };
     };
     tick(); const t = setInterval(tick, 1000); A.onLeave(() => clearInterval(t));
@@ -557,7 +623,7 @@
   };
   A.route('/terms', legal('الشروط', 'فرات تطبيق يوصل الأكل والمسواگ من محلات عانة لبيتك. من تستعمل فرات، يعني موافق على هاي الشروط.',
     sec('شنو يسوي فرات', 'فرات يربط بين الزبون والمحل والسائق. المحل هو اللي يبيع ويجهّز الطلب، والسائق يوصله، وفرات ينظّم الطلب والحساب. الخدمة بس داخل عانة وحواليها القريبة.') +
-    sec('حسابك', [EMAIL ? 'تدخل بالجيميل مالتك: يوصلك رمز وتكتبه. لا تنطي الرمز لأي أحد، ولا حتى للي يگول هو من فرات.' : 'تسجّل برقم موبايلك، وتختار كلمة مرور. لا تنطي كلمة مرورك لأي أحد.', 'المعلومات اللي تكتبها (الاسم، رقم الموبايل، العنوان، العلامة القريبة) لازم تكون صحيحة حتى يوصلك الطلب.', EMAIL ? 'إذا تغيّر رقمك، غيّره من حسابك.' : 'إذا نسيت كلمة المرور، احجي ويّانا ونصفّرها إلك.', 'فرات يگدر يوقف أي حساب يستعمل التطبيق بغش أو يأذي غيره.']) +
+    sec('حسابك', [EMAIL ? 'تدخل بالجيميل مالتك وكلمة مرور تختارها. أول مرة (وإذا نسيت كلمة المرور) يوصلك رمز على الجيميل. لا تنطي كلمة المرور أو الرمز لأي أحد، ولا حتى للي يگول هو من فرات.' : 'تسجّل برقم موبايلك، وتختار كلمة مرور. لا تنطي كلمة مرورك لأي أحد.', 'المعلومات اللي تكتبها (الاسم، رقم الموبايل، العنوان، العلامة القريبة) لازم تكون صحيحة حتى يوصلك الطلب.', EMAIL ? 'إذا تغيّر رقمك، غيّره من حسابك.' : 'إذا نسيت كلمة المرور، احجي ويّانا ونصفّرها إلك.', 'فرات يگدر يوقف أي حساب يستعمل التطبيق بغش أو يأذي غيره.']) +
     sec('الطلب والسعر', ['السعر اللي يطلع بالسلة قبل ما تأكد هو اللي تدفعه: سعر الأكل + أجرة التوصيل + رسوم الخدمة.', 'أجرة التوصيل تعتمد على بعد بيتك، وتطلعلك قبل التأكيد.', 'الدفع كاش للسائق من يوصلك.', 'تگدر تحجز طلب لوقت يكون المحل مفتوح بيه، لحد يومين.']) +
     sec('التغيير والإلغاء', ['تگدر تلغي الطلب ببلاش قبل ما يقبله المحل.', 'إذا خلصت مادة بالمحل، يسألك المحل: تاخذ بديل، لو تشيلها. وإذا المحل يريد يضيف شي، ما ينضاف إلا بموافقتك.', 'الحساب ينعاد تلقائياً على أي تغيير، والسائق يشوف المبلغ الجديد.', 'إذا المحل ما گدر ياخذ الطلب، ينلغى وما تدفع شي.']) +
     sec('المحلات', ['المحل مسؤول عن نوعية الأكل والمواد وأسعارها، وعن تجهيز الطلب بالوقت.', 'فرات ياخذ عمولة من المحل على كل طلب يوصل، وتنحسب من سعر الأكل.', 'المحل يسدّد اللي عليه لفرات بالموعد، وإذا تأخر يطلع «متأخر» ويگدر فرات يوقفه.']) +
@@ -566,7 +632,7 @@
     sec('حدود المسؤولية', 'فرات يحاول يخلّي كلشي يوصل بوقته وصحيح، بس ما يضمن عدم التأخير بسبب الطريق أو الزحمة أو شي برّا إيده. أي مشكلة بالطلب احجي ويّانا ونحلّها ويّا المحل والسائق.') +
     sec('التغييرات', 'ممكن نحدّث هاي الشروط. من نغيّر شي مهم نخبرك داخل التطبيق.')), { public: true });
   A.route('/privacy', legal('الخصوصية', 'خصوصيتك تهمّنا. هنا نوضّح شنو ناخذ منك، وليش، ومنو يشوفه.',
-    sec('شنو ناخذ', [...(EMAIL ? ['<b>إيميلك</b>: حتى تدخل لحسابك برمز. ما يشوفه المحل ولا السائق.'] : []), EMAIL ? '<b>رقم موبايلك واسمك</b>: حتى يعرفك المحل والسائق ويتصلون بيك.' : '<b>رقم موبايلك واسمك</b>: حتى تدخل لحسابك، ويعرفك المحل والسائق.', '<b>عنوانك ومكانه على الخريطة</b>: حتى يوصلك الطلب.', '<b>طلباتك</b>: حتى تتابعها وتشوف طلباتك القديمة.', '<b>للمحلات</b>: اسم المحل، صاحبه، رقمه، مكانه، صوره والمنيو.', '<b>للسواق</b>: الاسم، الصورة، صور الهوية وبطاقة السكن والمركبة، ومكانك وانت شغّال فقط.', '<b>إشعارات</b>: رمز الإشعارات بموبايلك إذا سمحت بيها.']) +
+    sec('شنو ناخذ', [...(EMAIL ? ['<b>إيميلك</b>: حتى تدخل لحسابك، ويوصلك عليه رمز التأكيد. ما يشوفه المحل ولا السائق.'] : []), EMAIL ? '<b>رقم موبايلك واسمك</b>: حتى يعرفك المحل والسائق ويتصلون بيك.' : '<b>رقم موبايلك واسمك</b>: حتى تدخل لحسابك، ويعرفك المحل والسائق.', '<b>عنوانك ومكانه على الخريطة</b>: حتى يوصلك الطلب.', '<b>طلباتك</b>: حتى تتابعها وتشوف طلباتك القديمة.', '<b>للمحلات</b>: اسم المحل، صاحبه، رقمه، مكانه، صوره والمنيو.', '<b>للسواق</b>: الاسم، الصورة، صور الهوية وبطاقة السكن والمركبة، ومكانك وانت شغّال فقط.', '<b>إشعارات</b>: رمز الإشعارات بموبايلك إذا سمحت بيها.']) +
     sec('منو يشوف معلوماتك', ['المحل والسائق يشوفون اسمك ورقمك ومكانك <b>لهذا الطلب بس</b>.', 'السائق ما يشوف رقمك قبل ما ياخذ الطلب.', 'إدارة فرات تشوف المعلومات حتى تحل المشاكل وتراجع أوراق السواق والمحلات.', '<b>ما نبيع معلوماتك</b> ولا ننطيها لأي جهة إعلانات.']) +
     sec('وين تنحفظ', 'المعلومات تنحفظ بسيرفرات مؤمّنة (Supabase)، والإشعارات توصل عن طريق Google Firebase. أوراق السواق محفوظة بمكان خاص ما يشوفه غير الإدارة.') +
     sec('الموقع', 'نسأل عن موقعك بس حتى تحدّد عنوانك على الخريطة. السائق يرسل موقعه بس وهو مشغّل «شغّال»، حتى يوصله أقرب طلب، والزبون يشوف السائق وهو جاي.') +
