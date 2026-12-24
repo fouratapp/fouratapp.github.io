@@ -326,7 +326,8 @@
       if (bucket === 'pics') return sb.storage.from('pics').getPublicUrl(path).data.publicUrl;
       return bucket + ':' + path;
     },
-    async savePushToken(token, role) { const u = await Real.session(); return q(sb.from('push_tokens').upsert({ token, user_id: u.id, role, updated_at: new Date().toISOString() })) },
+    async dropPushToken(token) { return q(sb.from('push_tokens').delete().eq('token', token)) },
+    async savePushToken(token, role) { return q(sb.rpc('save_push_token', { p_token: token, p_role: role || 'customer' })) },
     watch(table, filter, cb) {
       const opt = { event: '*', schema: 'public', table }; if (filter) opt.filter = filter;
       const ch = sb.channel(table + '-' + Math.random().toString(36).slice(2)).on('postgres_changes', opt, p => cb(p)).subscribe();

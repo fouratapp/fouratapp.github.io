@@ -625,6 +625,7 @@
     async signed(path) { return path && path.length > 3 ? path : '' },
     async upload(bucket, blob) { await wait(200); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob) }) },
     async savePushToken() { },
+    async dropPushToken() { },
     // ── موظفين المحل ──
     async myShops() {
       const own = db.shops.filter(s => s.owner_id === db.session).map(s => ({ id: s.id, name: s.name, logo_url: s.logo_url, status: s.status, owner: true, manager: true, orders: true, menu: true, price: true, money: true, cats: [] }));

@@ -15,6 +15,7 @@
   A.afterLogin = async function () {
     await A.loadMe();
     if (needPhone()) return A.go('/phone', true);
+    if (A.NATIVE && S.user) A.push.refresh(S.role === 'admin' ? 'admin' : S.role || 'customer');
     if (NO_OTP && S.user) { let ok = true; try { ok = await A.api.myPwSet() } catch (e) { } if (!ok) return A.go('/set-pass', true) }
     const r = S.role;
     if (r === 'admin' && A.isStaff()) return A.go('/a/home', true);
@@ -37,6 +38,9 @@
   };
   A.logout = async function () {
     if (!(await A.ask('تطلع من الحساب؟', '', 'إي، اطلع', true))) return;
+    // هذا الموبايل ما يوصله إشعارات الحساب بعد ما يطلع
+    try { const t = A.store.get('pushTok', ''); if (t) await A.api.dropPushToken(t) } catch (e) { }
+    A.store.del('pushTok'); A.store.del('natFor'); A.store.del('pushAt');
     try { await A.api.signOut() } catch (e) { }
     try { A.stopShopWatch && A.stopShopWatch(); A.stopDriverWatch && A.stopDriverWatch(); A.stopDriverMine && A.stopDriverMine(); A.Ring && A.Ring.stop && A.Ring.stop() } catch (e) { }
     A.$$('.ring').forEach(x => x.remove());
@@ -233,6 +237,7 @@
   const _start = A.start;
   A.start = async function () {
     await _start();
+    if (A.NATIVE && S.user && S.profile && S.profile.phone) A.push.refresh(S.role || 'customer');
     if (needPhone() && !/^#\/(phone|login|mail-code|terms|privacy)/.test(location.hash)) return A.go('/phone', true);
     if (NO_OTP && S.user && !/^#\/(set-pass|login|terms|privacy)/.test(location.hash)) {
       try { if (!(await A.api.myPwSet())) A.go('/set-pass', true) } catch (e) { }

@@ -60,7 +60,10 @@
       '<div class="row mt" style="gap:10px">' + (A.isStaff() && v.phone ? '<a class="btn ghost grow" target="_blank" rel="noopener" href="' + wa(v.phone, txt) + '">' + I('chat', 18) + 'دزها واتساب</a>' : '<button class="btn ghost grow" id="shr">' + I('chat', 18) + 'شاركها</button>') +
       '<button class="btn grow" id="prt">' + I('doc', 18, '#fff') + 'اطبعها</button></div>', el => {
         const shr = A.$('#shr', el); if (shr) shr.onclick = async () => { try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); A.toast('انسخت ✓') } } catch (e) { } };
-        A.$('#prt', el).onclick = () => { const w = window.open('', '_blank'); if (!w) return A.toast('افتح النوافذ المنبثقة', true); w.document.write('<html dir="rtl"><head><meta charset="utf-8"><title>' + esc(v.no) + '</title><style>body{font-family:sans-serif;padding:24px;max-width:520px;margin:auto}.num{direction:ltr;unicode-bidi:isolate}</style></head><body>' + A.$('#inv', el).innerHTML + '</body></html>'); w.document.close(); w.focus(); setTimeout(() => w.print(), 300) };
+        A.$('#prt', el).onclick = () => {
+          const html = '<html dir="rtl"><head><meta charset="utf-8"><title>' + esc(v.no) + '</title><style>body{font-family:sans-serif;padding:24px;max-width:520px;margin:auto}.num{direction:ltr;unicode-bidi:isolate}</style></head><body>' + A.$('#inv', el).innerHTML + '</body></html>';
+          if (A.NATIVE) return A.native('print', { title: 'فاتورة ' + v.no, html });
+          const w = window.open('', '_blank'); if (!w) return A.toast('افتح النوافذ المنبثقة', true); w.document.write('<html dir="rtl"><head><meta charset="utf-8"><title>' + esc(v.no) + '</title><style>body{font-family:sans-serif;padding:24px;max-width:520px;margin:auto}.num{direction:ltr;unicode-bidi:isolate}</style></head><body>' + A.$('#inv', el).innerHTML + '</body></html>'); w.document.close(); w.focus(); setTimeout(() => w.print(), 300) };
       });
   };
 

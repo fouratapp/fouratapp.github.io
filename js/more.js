@@ -70,9 +70,22 @@
   // ═════════ الإشعارات (Firebase) ═════════
   const loadScript = src => new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('ما انفتح ' + src.split('/').pop())); document.head.appendChild(s) });
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  // تطبيق الأندرويد: الصفحة داخل التطبيق (User-Agent بيه «Fourat/»)، والرمز يجي من التطبيق نفسه
+  A.NATIVE = /\bFourat\//.test(navigator.userAgent);
+  A.native = (type, extra) => { try { window.FouratNative && window.FouratNative.postMessage(JSON.stringify(Object.assign({ type }, extra || {}))) } catch (e) { } };
+  const natSave = async (role) => {
+    const tok = window.__fouratTok; if (!tok || !S.user) return false;
+    const key = S.user.id + ':' + (role || S.role || 'customer');
+    if (A.store.get('pushTok', '') === tok && A.store.get('natFor', '') === key && Date.now() - (A.store.get('pushAt', 0) || 0) < 864e5) return true;
+    await A.api.savePushToken(tok, role || S.role || 'customer');
+    A.store.set('pushTok', tok); A.store.set('natFor', key); A.store.set('pushAt', Date.now());
+    return true;
+  };
+  // التطبيق يدز الرمز أول ما الصفحة تنفتح (وكل مرة ينفتح)
+  window.__fouratNativeFcm = tok => { if (!/^[\w:-]{20,}$/.test(String(tok || ''))) return; window.__fouratTok = tok; natSave().catch(() => { }) };
   A.push = {
-    ok: () => !A.MOCK && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
-    on: () => A.push.ok() && Notification.permission === 'granted' && !!A.store.get('pushTok', ''),
+    ok: () => !A.MOCK && (A.NATIVE || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)),
+    on: () => A.NATIVE ? !!window.__fouratTok : (A.push.ok() && Notification.permission === 'granted' && !!A.store.get('pushTok', '')),
     async token() {
       await loadScript(FB + 'firebase-app-compat.js'); await loadScript(FB + 'firebase-messaging-compat.js');
       if (!firebase.apps.length) firebase.initializeApp(window.FOURAT.FIREBASE);
@@ -80,6 +93,11 @@
       return firebase.messaging().getToken({ vapidKey: window.FOURAT.VAPID, serviceWorkerRegistration: reg });
     },
     async enable(role) {
+      if (A.NATIVE) {
+        for (let i = 0; i < 20 && !window.__fouratTok; i++) await new Promise(r => setTimeout(r, 250));
+        if (!(await natSave(role))) throw new Error('الإشعارات مقفولة — افتحها من إعدادات التلفون ← التطبيقات ← فرات ← الإشعارات');
+        return window.__fouratTok;
+      }
       if (!A.push.ok()) throw new Error('هذا المتصفح ما يدعم الإشعارات — افتح فرات من كروم');
       if (Notification.permission === 'denied') throw new Error('الإشعارات مقفولة — افتحها من إعدادات الموقع بالمتصفح (القفل جنب الرابط)');
       if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') throw new Error('ما سمحت بالإشعارات');
@@ -91,6 +109,7 @@
     },
     // كل يوم نجدّد الرمز بصمت إذا مسموح
     async refresh(role) {
+      if (A.NATIVE) { try { await natSave(role) } catch (e) { } if (role === 'shop' || role === 'driver' || role === 'admin') A.native('alerts_init'); return }
       try { if (!A.push.ok() || Notification.permission !== 'granted' || !S.user) return; if (Date.now() - (A.store.get('pushAt', 0) || 0) < 864e5 && A.store.get('pushTok', '')) return; await A.push.enable(role) } catch (e) { }
     },
     // كارت «شغّل الإشعارات»
