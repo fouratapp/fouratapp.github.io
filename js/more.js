@@ -100,7 +100,7 @@
     async enable(role) {
       if (A.NATIVE) {
         for (let i = 0; i < 20 && !window.__fouratTok; i++) await new Promise(r => setTimeout(r, 250));
-        if (!(await natSave(role))) throw new Error('الإشعارات مقفولة — افتحها من إعدادات التلفون ← التطبيقات ← فرات ← الإشعارات');
+        if (!(await natSave(role))) throw new Error('الإشعارات مقفولة — افتحها من ' + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'الإعدادات ← فرات ← الإشعارات' : 'إعدادات التلفون ← التطبيقات ← فرات ← الإشعارات'));
         return window.__fouratTok;
       }
       if (!A.push.ok()) throw new Error('هذا المتصفح ما يدعم الإشعارات — افتح فرات من كروم');
