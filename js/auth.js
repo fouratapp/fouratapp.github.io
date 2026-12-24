@@ -320,14 +320,18 @@
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px 24px;position:relative">' +
       '<span style="width:72px;height:72px;border-radius:24px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;font-size:36px">✉️</span>' +
       '<div style="text-align:center"><h1 class="t" style="font-size:30px">اكتب الرمز</h1><p style="margin:6px 0 0;color:#B9CCDB">دزيناه على الجيميل<br><b dir="ltr" style="color:#fff;word-break:break-all">' + esc(mail) + '</b></p></div>' +
-      '<div id="bx" dir="ltr" style="margin-top:8px;display:grid;grid-template-columns:repeat(' + OTP_LEN + ',' + W + 'px);gap:8px">' + boxes() + '</div>' +
+      '<div style="position:relative;margin-top:8px"><div id="bx" dir="ltr" style="display:grid;grid-template-columns:repeat(' + OTP_LEN + ',' + W + 'px);gap:8px">' + boxes() + '</div>' +
+      // خانة حقيقية شفافة فوك المربعات: حتى يگدر يدوس مطوّل ويلصق، والكيبورد يقترح الرمز
+      '<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="' + OTP_LEN + '" aria-label="الرمز" style="position:absolute;inset:0;width:100%;height:100%;opacity:.01;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;text-align:center"></div>' +
+      '<button type="button" id="pst" class="pill" style="height:40px;border:0;background:rgba(27,181,176,.18);color:#1BB5B0;font-weight:700;font-size:15px">📋 الصق الرمز</button>' +
       '<p class="small" style="margin:2px 0 0;color:#B9CCDB;text-align:center">ما لگيته؟ شوف «الرسائل غير المرغوب فيها» (Spam)</p>' +
       '<p id="rs" style="margin:0;color:#B9CCDB;font-size:14px"></p></div>' +
       '<div style="background:#fff;border-radius:32px 32px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom,0px));color:#0F2A44">' +
       '<div dir="ltr" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('') +
       '<button type="button" class="link" id="wrong" dir="rtl" style="font-size:13px;line-height:1.3">الإيميل<br>غلط؟</button>' + key(0) +
       '<button type="button" class="key" data-k="del" aria-label="امسح" style="background:#fff">' + I('del', 28) + '</button></div></div></div>', false);
-    const redraw = () => A.$('#bx', el).innerHTML = boxes();
+    const otp = A.$('#otp', el);
+    const redraw = () => { A.$('#bx', el).innerHTML = boxes(); if (otp.value !== code) otp.value = code };
     let busy = false;
     const verify = async () => {
       busy = true;
@@ -343,7 +347,14 @@
     A.$$('[data-k]', el).forEach(b => b.onclick = () => press(b.dataset.k));
     // لصق الرمز من الجيميل
     const onKey = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del') };
-    const onPaste = e => { const t = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\D/g, '').slice(0, OTP_LEN); if (t) { e.preventDefault(); code = ''; t.split('').forEach(press) } };
+    const take = t => { t = String(t || '').replace(/\D/g, '').slice(0, OTP_LEN); if (!t || busy) return false; code = t; redraw(); if (code.length === OTP_LEN) verify(); return true };
+    const onPaste = e => { if (take((e.clipboardData || window.clipboardData).getData('text'))) e.preventDefault() };
+    otp.addEventListener('input', () => { if (!take(otp.value)) { code = otp.value.replace(/\D/g, '').slice(0, OTP_LEN); redraw() } });
+    otp.addEventListener('keydown', e => e.stopPropagation());
+    A.$('#pst', el).onclick = async () => {
+      try { const t = await navigator.clipboard.readText(); if (take(t)) return; A.toast('ما لگيت رمز بالنسخ — انسخ الرمز من الجيميل أول', true) }
+      catch (e) { otp.focus(); A.toast('دوس مطوّل على المربعات واختار «لصق»') }
+    };
     document.addEventListener('keydown', onKey); document.addEventListener('paste', onPaste);
     A.onLeave(() => { document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste) });
     A.$('#bk', el).onclick = A.$('#wrong', el).onclick = () => A.go('/login');
