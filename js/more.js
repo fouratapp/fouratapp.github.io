@@ -129,6 +129,16 @@
   };
 
   // كارت «الإشعارات والرنة» (إعدادات المحل وحساب السائق — مثل واصل بشكل فرات)
+  // رقم الماستر: المحل والسائق يحوّلون عليه عمولة فرات، وفرات تحوّلهم منه
+  A.payCard = function () {
+    const n = String((S.settings && S.settings.pay_master) || '').replace(/\D/g, '');
+    if (!n) return '';
+    return '<div class="card row mt" style="gap:12px"><span class="ico">' + I('wallet', 20, '#0A7874') + '</span><span class="grow" style="min-width:0"><b>التسديد على الماستر</b><br><span class="tiny muted">تحوّل عمولة فرات على هذا الرقم، وإذا إلك فلوس تنحوّلك</span><br><b class="num" dir="ltr" style="font-size:20px;letter-spacing:1px">' + n + '</b></span><button type="button" class="btn sm ghost" data-copy="' + n + '">انسخ</button></div>';
+  };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-copy]'); if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copy); A.toast('انسخ ✓') } catch (err) { A.toast(b.dataset.copy) }
+  });
   A.alertsCard = function (txt) {
     const on = !A.store.get('ringMute', false);
     return '<div class="card"><div class="row" style="gap:10px"><span class="ico" style="width:34px;height:34px;border-radius:12px">' + I('bell', 18, '#0A7874') + '</span><b class="grow" style="font-size:17px">الإشعارات والرنة</b></div>' +

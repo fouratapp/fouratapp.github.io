@@ -8,7 +8,7 @@
   function seed() {
     const P = (id, phone, name, admin) => ({ id, phone, name, is_admin: !!admin, blocked: false, created_at: now() });
     const db = {
-      settings: { commission_rate: 0.05, service_fee: 250, delivery_base: 1000, delivery_step_m: 500, delivery_step_fee: 250, delivery_max: 3000, dispatch_queue: true, city_center: { lat: CENTER[0], lng: CENTER[1] }, city_radius_m: 3000, ordering_open: true },
+      settings: { commission_rate: 0.05, service_fee: 250, delivery_base: 1000, delivery_step_m: 500, delivery_step_fee: 250, delivery_max: 3000, dispatch_queue: true, city_center: { lat: CENTER[0], lng: CENTER[1] }, city_radius_m: 3000, ordering_open: true, pay_master: '1831320120' },
       profiles: [P('u-admin', '9647700000001', 'عبد', true), P('u-cust', '9647700000002', 'أحمد'), P('u-shop', '9647700000003', 'أبو علي'),
         P('u-drv', '9647700000004', 'علي'), P('u-shop2', '9647700000005', 'أم سارة'), P('u-drv2', '9647700000006', 'عمر')],
       addresses: [{ id: 'a1', user_id: 'u-cust', label: 'البيت', lat: 34.3701, lng: 41.9805, landmark: 'يم المدرسة، باب أخضر', is_default: true, created_at: now() }],

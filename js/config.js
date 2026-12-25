@@ -12,7 +12,7 @@ window.FOURAT = {
   },
   VAPID: 'BALJGNCrna2ye3JlC2mbIuYBBZ4nVWwlQmVilGeNw78Q8mqc4A0dOdU-THF1ntik7cNz0TGmzGcJRKFBRUG_2Rs',
   CENTER: [34.3684, 41.9829],     // مركز عانة
-  VERSION: '1.17.2',
+  VERSION: '1.17.3',
   AUTH: 'email',                  // الدخول برمز على الإيميل، وبعدها يكتب رقمه (1.13.0)
   OTP_LEN: 6,                     // طول رمز الإيميل (نفس إعداد Supabase: Email OTP Length)
   NO_OTP: false
