@@ -312,7 +312,7 @@
       const slotsOf = ymd => (b.slots || []).filter(s => s.dow === dowOf(ymd));
       const root = A.$('#app .page');
       root.innerHTML = A.admHead('الشفتات', '<p class="small muted" style="position:relative;margin:8px 0 0">السائق يحجز شفته، واللي بشفته توصله الطلبات أول</p>') +
-        '<div class="row pad" style="gap:8px;margin-top:14px;flex-wrap:wrap"><a class="chip" href="#/a/drivers">' + I('back', 14) + ' السواق</a><button class="chip' + (wkOff === 0 ? ' on' : '') + '" data-w="0">هالأسبوع</button><button class="chip' + (wkOff === 1 ? ' on' : '') + '" data-w="1">الأسبوع الجاي</button></div>' +
+        '<div class="scroll-x" style="margin-top:14px"><a class="chip" href="#/a/drivers">' + I('back', 14) + ' السواق</a><button class="chip' + (wkOff === 0 ? ' on' : '') + '" data-w="0">هالأسبوع</button><button class="chip' + (wkOff === 1 ? ' on' : '') + '" data-w="1">الأسبوع الجاي</button></div>' +
         '<div class="scroll-x" style="padding-top:10px">' + days.map(d => { const n = (b.bookings || []).filter(x => x.day === d).length; return '<button class="chip' + (d === sel ? ' on' : '') + '" data-d="' + d + '">' + dayLbl(d, today) + ' <span class="num">' + n + '</span></button>' }).join('') + '</div>' +
         '<div class="pad"><div class="col mt" style="gap:10px">' + (slotsOf(sel).length ? slotsOf(sel).map(s => {
           const bk = (b.bookings || []).filter(x => x.slot_id === s.id && x.day === sel);
