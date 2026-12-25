@@ -536,7 +536,10 @@
   }
   let cleanup = [];
   function onLeave(fn) { cleanup.push(fn) }
-  let lastPath = null, renderNo = 0;
+  // مكان كل صفحة: زر الرجوع يرجّعك لنفس المكان اللي جنت بي (مو لفوك القائمة)
+  let lastPath = null, renderNo = 0, backNav = false;
+  const scrollMem = {};
+  try { history.scrollRestoration = 'manual' } catch (e) { }
   async function render() {
     cleanup.forEach(f => { try { f() } catch (e) { } }); cleanup = [];
     // الشاشات المؤقتة (خريطة، اختيار مكان، أوراق تحت) تنسد ويا التنقل — الرنّة تبقى
@@ -548,11 +551,13 @@
       if (!r.opt.public && !S.user) return go('/login', true);
       const p = {}; r.keys.forEach((k, i) => p[k] = decodeURIComponent(m[i + 1]));
       // نفس الصفحة تنرسم من جديد (مفتاح انطفى، شي انحفظ): تبقى بمكانها، ما ترجع للفوك
-      const same = path === lastPath, y = window.scrollY, no = ++renderNo;
-      lastPath = path;
+      const same = path === lastPath, back = backNav, no = ++renderNo;
+      if (lastPath !== null) scrollMem[lastPath] = window.scrollY;
+      backNav = false; lastPath = path;
+      const y = same ? scrollMem[path] : back ? (scrollMem[path] || 0) : 0;
       if (!same) window.scrollTo(0, 0);
       try { await r.fn(p) } catch (e) { fail(e) }
-      if (same && y > 0 && no === renderNo) { window.scrollTo(0, y); requestAnimationFrame(() => { if (no === renderNo) window.scrollTo(0, y) }) }
+      if (y > 0 && no === renderNo) { window.scrollTo(0, y); requestAnimationFrame(() => { if (no === renderNo) window.scrollTo(0, y) }) }
       return;
     }
     go(home(), true);
@@ -711,7 +716,7 @@
     if ('serviceWorker' in navigator && location.protocol === 'https:' && !MOCK) navigator.serviceWorker.register('sw.js').catch(() => { });
     try { await loadMe() } catch (e) { console.error(e) }
     if (S.profile && S.profile.blocked) { await App.api.signOut(); S.user = null; toast('حسابك موقوف، احجي ويّا الإدارة', true) }
-    window.addEventListener('popstate', render); // يجي ويّا زر الرجوع وويّا تغيير الـ hash
+    window.addEventListener('popstate', () => { backNav = true; render() }); // يجي ويّا زر الرجوع وويّا تغيير الـ hash
     document.addEventListener('click', e => {
       const a = e.target.closest && e.target.closest('a[href^="#/"]');
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return;
