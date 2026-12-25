@@ -55,7 +55,7 @@
       if (!keys.length) { A.toast('ماكو وقت مفتوح بآخر يومين', true); return res(cur || null) }
       let day = keys[0], done = false;
       const close = A.sheet('<h2 class="t t2">شوكت يوصلك؟</h2><p class="small muted">' + esc(shop.name) + ' · ' + esc(A.hoursText(shop)) + '</p>' +
-        (openNow ? '<button type="button" class="card row mt" data-now style="width:100%;border:0;text-align:right;gap:12px;box-shadow:inset 0 0 0 2px ' + (!cur ? '#1BB5B0' : 'var(--line)') + '"><span class="ico">' + I('scooter', 20, '#0B7F7B') + '</span><b class="grow">هسه، بأسرع وقت</b></button>' : '<div class="card mt" style="background:#FDEEE6;color:#C2410C;box-shadow:none"><b>المحل مسدود هسه</b> — اختار وقت يكون مفتوح بيه</div>') +
+        (openNow ? '<button type="button" class="card row mt" data-now style="width:100%;border:0;text-align:right;gap:12px;box-shadow:inset 0 0 0 2px ' + (!cur ? '#1BB5B0' : 'var(--line)') + '"><span class="ico">' + I('scooter', 20, '#0A7874') + '</span><b class="grow">هسه، بأسرع وقت</b></button>' : '<div class="card mt" style="background:#FDEEE6;color:#C2410C;box-shadow:none"><b>المحل مسدود هسه</b> — اختار وقت يكون مفتوح بيه</div>') +
         '<p class="lbl mt">' + (!preS ? 'المحل مسدود هسه — يوصلك أول ما يفتح:' : openNow ? 'أو احجز لوقت:' : 'احجز لوقت:') + '</p><div class="row" id="dys" style="gap:8px;flex-wrap:wrap"></div><div id="tms" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;max-height:40vh;overflow:auto"></div>', (el, cl) => {
           const paint = () => {
             A.$('#dys', el).innerHTML = keys.map(k => { const d = byDay[k][0], p = bg(d), lbl = p.ymd === bg(new Date()).ymd ? 'اليوم' : p.ymd === bg(new Date(Date.now() + 864e5)).ymd ? 'باچر' : DAYS[p.dow]; return '<button type="button" class="chip' + (k === day ? ' on' : '') + '" data-dy="' + k + '">' + lbl + '</button>' }).join('');
@@ -120,7 +120,7 @@
     // كارت «شغّل الإشعارات»
     card(id, txt) {
       if (!A.push.ok() || A.push.on()) return '';
-      return '<button type="button" id="' + id + '" class="card row mt" style="width:100%;border:0;text-align:right;gap:12px;background:#FBF3D9;box-shadow:none"><span style="font-size:28px">🔔</span><span class="grow"><b>شغّل الإشعارات</b><br><span class="small muted">' + txt + '</span></span><span class="pill" style="background:#C9A227;color:#0F2A44">شغّل</span></button>';
+      return '<button type="button" id="' + id + '" class="card row mt" style="width:100%;border:0;text-align:right;gap:12px;background:#FBF3D9;box-shadow:none"><span style="display:flex">' + I('bell', 28, '#8A6A10') + '</span><span class="grow"><b>شغّل الإشعارات</b><br><span class="small muted">' + txt + '</span></span><span class="pill" style="background:#C9A227;color:#0F2A44">شغّل</span></button>';
     },
     bind(root, id, role) {
       const b = A.$('#' + id, root); if (!b) return;
@@ -131,10 +131,10 @@
   // كارت «الإشعارات والرنة» (إعدادات المحل وحساب السائق — مثل واصل بشكل فرات)
   A.alertsCard = function (txt) {
     const on = !A.store.get('ringMute', false);
-    return '<div class="card"><div class="row" style="gap:10px"><span class="ico" style="width:34px;height:34px;border-radius:11px">' + I('bell', 18, '#0B7F7B') + '</span><b class="grow" style="font-size:17px">الإشعارات والرنة</b></div>' +
-      (A.push.ok() ? (A.push.on() ? '<div class="row mt" style="gap:8px;background:#E3F6F4;border-radius:14px;padding:10px 12px">' + I('check', 18, '#0B7F7B', 2.6) + '<span class="small" style="font-weight:600;color:#0B7F7B">الإشعارات شغّالة بهذا الموبايل</span></div>' : '<div class="mt">' + A.push.card('pe', txt) + '</div>') : '') +
-      '<div class="row between mt" style="gap:10px"><span><b>رنّة داخل التطبيق</b><br><span class="tiny muted">ترن من يوصل طلب والتطبيق مفتوح</span></span><button type="button" class="sw sm' + (on ? ' on' : '') + '" id="rgS" role="switch" aria-checked="' + on + '"><i></i></button></div>' +
-      '<button type="button" class="btn ghost mt" id="rgT" style="height:48px">' + I('sound', 18, '#0B7F7B') + 'جرّب الرنّة</button></div>';
+    return '<div class="card"><div class="row" style="gap:10px"><span class="ico" style="width:34px;height:34px;border-radius:12px">' + I('bell', 18, '#0A7874') + '</span><b class="grow" style="font-size:17px">الإشعارات والرنة</b></div>' +
+      (A.push.ok() ? (A.push.on() ? '<div class="row mt" style="gap:8px;background:#E3F6F4;border-radius:14px;padding:10px 12px">' + I('check', 18, '#0A7874', 2.6) + '<span class="small" style="font-weight:600;color:#0A7874">الإشعارات شغّالة بهذا الموبايل</span></div>' : '<div class="mt">' + A.push.card('pe', txt) + '</div>') : '') +
+      '<div class="row between mt" style="gap:10px"><span><b>رنّة داخل التطبيق</b><br><span class="tiny muted">ترن من يوصل طلب والتطبيق مفتوح</span></span><button type="button" aria-label="رنّة داخل التطبيق" class="sw sm' + (on ? ' on' : '') + '" id="rgS" role="switch" aria-checked="' + on + '"><i></i></button></div>' +
+      '<button type="button" class="btn ghost mt" id="rgT" style="height:48px">' + I('sound', 18, '#0A7874') + 'جرّب الرنّة</button></div>';
   };
   A.bindAlertsCard = function (root, role) {
     A.push.bind(root, 'pe', role);
@@ -151,7 +151,7 @@
       '<div class="row" style="gap:10px"><span class="pill ' + (okKey ? 'tq' : 'orange') + '">' + (okKey ? '✓ ملف Firebase مرفوع' : 'ملف Firebase ما مرفوع') + '</span><span class="pill sand"><span class="num">' + (st ? st.tokens : 0) + '</span> جهاز</span></div>' +
       (st && st.last ? '<p class="tiny muted" style="margin:8px 0 0">آخر إشعار: ' + A.dayLabel(st.last.at) + ' ' + A.hm(st.last.at) + ' · ' + esc(st.last.result || '') + '</p>' : '') +
       (!okKey ? '<p class="small" style="margin:10px 0 0">بدون هذا الملف الإشعارات ما توصل. نزّله من Firebase وارفعه هنا (الملف يروح للسيرفر بس، محد يشوفه)</p>' : '') +
-      '<label class="btn ' + (okKey ? 'ghost' : '') + ' mt" style="cursor:pointer">' + I('doc', 18, okKey ? '#0B7F7B' : '#fff') + (okKey ? 'بدّل ملف Firebase' : 'ارفع ملف Firebase') + '<input type="file" id="fk" accept=".json,application/json" style="display:none"></label>' +
+      '<label class="btn ' + (okKey ? 'ghost' : '') + ' mt" style="cursor:pointer">' + I('doc', 18, okKey ? '#0A7874' : '#fff') + (okKey ? 'بدّل ملف Firebase' : 'ارفع ملف Firebase') + '<input type="file" id="fk" accept=".json,application/json" style="display:none"></label>' +
       (A.push.on() ? '<button class="btn ghost mt" id="pt">' + I('bell', 18) + 'جرّب إشعار على موبايلي</button>' : A.push.card('pe', 'حتى توصلك رسايل الدعم والتنبيهات على هذا الموبايل')) + '</div>';
     const fk = A.$('#fk', box);
     if (fk) fk.onchange = async () => {
@@ -174,8 +174,8 @@
   A.subHead = subHead;
 
   // ═════════ موظفين المحل ═════════
-  const PERM_T = [['can_orders', '📦', 'يستقبل الطلبات', 'يقبل ويجهّز، وتوصله رنة الطلب'], ['can_menu', '🍽️', 'يعدّل المنيو', 'متوفر/خلصان والأسماء والصور'], ['can_price', '🏷️', 'يغيّر الأسعار ويضيف أكلات', 'يحتاج «يعدّل المنيو»'], ['can_money', '💰', 'يشوف الحساب', 'المبيعات والفلوس']];
-  const staffTags = m => m.is_manager ? '<span class="pill navy">مدير — كل شي</span>' : PERM_T.filter(([k]) => m[k]).map(([k, e, t]) => '<span class="pill mint">' + e + ' ' + t + '</span>').join('') + ((m.cats || []).length ? '<span class="pill sand">أقسام: ' + esc(m.cats.join('، ')) + '</span>' : '') + (m.ord_from ? '<span class="pill sand">دوام ' + t12(m.ord_from) + ' – ' + t12(m.ord_to) + '</span>' : '');
+  const PERM_T = [['can_orders', 'box', 'يستقبل الطلبات', 'يقبل ويجهّز، وتوصله رنة الطلب'], ['can_menu', 'fork', 'يعدّل المنيو', 'متوفر/خلصان والأسماء والصور'], ['can_price', 'tag', 'يغيّر الأسعار ويضيف أكلات', 'يحتاج «يعدّل المنيو»'], ['can_money', 'wallet', 'يشوف الحساب', 'المبيعات والفلوس']];
+  const staffTags = m => m.is_manager ? '<span class="pill navy">مدير — كل شي</span>' : PERM_T.filter(([k]) => m[k]).map(([k, e, t]) => '<span class="pill mint">' + I(e, 14) + ' ' + t + '</span>').join('') + ((m.cats || []).length ? '<span class="pill sand">أقسام: ' + esc(m.cats.join('، ')) + '</span>' : '') + (m.ord_from ? '<span class="pill sand">دوام ' + t12(m.ord_from) + ' – ' + t12(m.ord_to) + '</span>' : '');
   A.route('/s/staff', async () => {
     if (!(await A.ensureShop())) return;
     if (!(S.shopPerm && S.shopPerm.manager)) { A.go('/s/settings', true); return }
@@ -185,7 +185,7 @@
       const root = A.$('#app .page');
       root.innerHTML = subHead('الموظفين', esc(S.shop.name) + ' · كل واحد بس بالشي اللي تسمحله بيه', '/s/settings') +
         '<div class="pad"><button class="btn mt" id="ad">' + I('plus', 18, '#fff', 2.6) + 'ضيف موظف</button>' +
-        (l.length ? '<div class="col mt" style="gap:10px">' + l.map(m => '<div class="card"' + (m.active ? '' : ' style="opacity:.55"') + '><div class="row" style="gap:12px"><span class="photo" style="width:46px;height:46px;border-radius:50%;background:#E3F6F4;display:flex;align-items:center;justify-content:center;flex:none"><b>' + esc((m.name || 'م')[0]) + '</b></span><span class="grow"><b>' + esc(m.name || 'بلا اسم') + '</b>' + (m.active ? '' : ' <span class="pill sand">موقوف</span>') + '<br><span class="tiny muted num" dir="ltr">' + esc(A.showPhone(m.phone)) + '</span></span><button class="icon-btn" data-ed="' + m.id + '" aria-label="عدّل">' + I('edit', 18, '#0B7F7B') + '</button></div><div class="row mt" style="gap:6px;flex-wrap:wrap">' + staffTags(m) + '</div></div>').join('') + '</div>'
+        (l.length ? '<div class="col mt" style="gap:10px">' + l.map(m => '<div class="card"' + (m.active ? '' : ' style="opacity:.55"') + '><div class="row" style="gap:12px"><span class="photo" style="width:46px;height:46px;border-radius:50%;background:#E3F6F4;display:flex;align-items:center;justify-content:center;flex:none"><b>' + esc((m.name || 'م')[0]) + '</b></span><span class="grow"><b>' + esc(m.name || 'بلا اسم') + '</b>' + (m.active ? '' : ' <span class="pill sand">موقوف</span>') + '<br><span class="tiny muted num" dir="ltr">' + esc(A.showPhone(m.phone)) + '</span></span><button class="icon-btn" data-ed="' + m.id + '" aria-label="عدّل">' + I('edit', 18, '#0A7874') + '</button></div><div class="row mt" style="gap:6px;flex-wrap:wrap">' + staffTags(m) + '</div></div>').join('') + '</div>'
           : '<div class="empty">' + I('people', 54, '#9FB3C4', 1.6) + '<p class="t t3">ماكو موظفين بعد</p><p class="small">الموظف لازم يدخل لفرات برقمه مرة وحدة أول، بعدين تضيفه</p></div>') +
         '<p class="tiny muted mt">الموظف يفتح فرات برقمه، ومن «حسابي» يلگى «شغلك ب' + esc(S.shop.name) + '»، ويشوف بس اللي سمحتله بيه</p></div>';
       A.$('#ad', root).onclick = () => staffSheet(null, cats, () => draw().catch(() => { }));
@@ -197,9 +197,9 @@
     const d = Object.assign({ is_manager: false, can_orders: true, can_menu: false, can_price: false, can_money: false, cats: [], ord_from: '', ord_to: '', active: true }, m || {});
     const owner = S.shopPerm && S.shopPerm.owner;
     const catNames = (cats || []).map(c => c.name);
-    const tgl = (k, e, t, sub) => '<button type="button" class="card row" data-k="' + k + '" style="border:0;text-align:right;gap:12px;box-shadow:inset 0 0 0 2px ' + (d[k] ? '#1BB5B0' : 'var(--line)') + '"><span style="font-size:24px">' + e + '</span><span class="grow"><b>' + t + '</b><br><span class="tiny muted">' + sub + '</span></span><span class="ck" style="width:28px;height:28px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:' + (d[k] ? '#1BB5B0' : '#F4F1EA') + '">' + (d[k] ? I('check', 16, '#0F2A44', 3) : '') + '</span></button>';
-    A.sheet('<h2 class="t t2">' + (m ? esc(m.name || '') : 'ضيف موظف') + '</h2>' + (m ? '<p class="small muted num" dir="ltr" style="text-align:right;margin:0">' + esc(A.showPhone(m.phone)) + '</p>' : '<label class="field mt">' + I('phone', 20, '#0B7F7B') + '<input id="ph" type="tel" inputmode="numeric" data-ph="0" dir="ltr" placeholder="07XX XXX XXXX" style="text-align:right"></label>') +
-      '<div class="col mt" style="gap:8px">' + (owner ? tgl('is_manager', '⭐', 'مدير', 'مثلك: الطلبات والمنيو والحساب والإعدادات والموظفين') : '') + '<div id="pp" class="col" style="gap:8px">' + PERM_T.map(p => tgl(...p)).join('') + '</div></div>' +
+    const tgl = (k, e, t, sub) => '<button type="button" class="card row" data-k="' + k + '" style="border:0;text-align:right;gap:12px;box-shadow:inset 0 0 0 2px ' + (d[k] ? '#1BB5B0' : 'var(--line)') + '"><span style="display:flex">' + I(e, 24, '#0A7874') + '</span><span class="grow"><b>' + t + '</b><br><span class="tiny muted">' + sub + '</span></span><span class="ck" style="width:28px;height:28px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:' + (d[k] ? '#1BB5B0' : '#F4F1EA') + '">' + (d[k] ? I('check', 16, '#0F2A44', 3) : '') + '</span></button>';
+    A.sheet('<h2 class="t t2">' + (m ? esc(m.name || '') : 'ضيف موظف') + '</h2>' + (m ? '<p class="small muted num" dir="ltr" style="text-align:right;margin:0">' + esc(A.showPhone(m.phone)) + '</p>' : '<label class="field mt">' + I('phone', 20, '#0A7874') + '<input id="ph" type="tel" inputmode="numeric" data-ph="0" dir="ltr" placeholder="07XX XXX XXXX" style="text-align:right"></label>') +
+      '<div class="col mt" style="gap:8px">' + (owner ? tgl('is_manager', 'star', 'مدير', 'مثلك: الطلبات والمنيو والحساب والإعدادات والموظفين') : '') + '<div id="pp" class="col" style="gap:8px">' + PERM_T.map(p => tgl(...p)).join('') + '</div></div>' +
       (catNames.length ? '<div id="cs"><p class="lbl mt">أقسامه بالمنيو <span class="tiny muted">(ولا وحدة = كلها)</span></p><div class="row" style="gap:6px;flex-wrap:wrap">' + catNames.map(c => '<button type="button" class="chip' + (d.cats.includes(c) ? ' on' : '') + '" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>' : '') +
       '<p class="lbl mt">دوامه <span class="tiny muted">(رنة الطلبات توصله بس بدوامه — فاضي = دايماً)</span></p><div class="row" style="gap:8px"><label class="field grow" style="height:48px">من <input id="f1" type="time" value="' + esc((d.ord_from || '').slice(0, 5)) + '"></label><label class="field grow" style="height:48px">إلى <input id="f2" type="time" value="' + esc((d.ord_to || '').slice(0, 5)) + '"></label></div>' +
       (m ? '<label class="row between mt"><b>شغّال</b><button type="button" class="sw' + (d.active ? ' on' : '') + '" id="ac"><i></i></button></label>' : '') +
@@ -258,7 +258,7 @@
       };
       const root = A.$('#app .page');
       root.innerHTML = A.drvHeader('شفتاتي', '<p class="small muted" style="position:relative;margin:8px 0 0">اللي بشفته توصله الطلبات أول</p>') + '<div class="pad">' +
-        (pts ? '<div class="card mt row" style="gap:12px;' + (pts.points < 70 ? 'background:#FDEEE6;box-shadow:none' : '') + '"><span class="t num" style="font-size:34px;color:' + (pts.points < 70 ? '#C2410C' : '#0B7F7B') + '">' + pts.points + '</span><span class="grow"><b>نقاطك هذا الشهر</b><br><span class="tiny muted">تبدي 100 · ' + (pts.late + pts.early + pts.noshow ? 'تأخير <span class="num">' + pts.late + '</span> · طلعة قبل الوقت <span class="num">' + pts.early + '</span> · غياب <span class="num">' + pts.noshow + '</span>' : 'ما انخصم منك شي 👌') + '</span></span></div>' : '') +
+        (pts ? '<div class="card mt row" style="gap:12px;' + (pts.points < 70 ? 'background:#FDEEE6;box-shadow:none' : '') + '"><span class="t num" style="font-size:32px;color:' + (pts.points < 70 ? '#C2410C' : '#0A7874') + '">' + pts.points + '</span><span class="grow"><b>نقاطك هذا الشهر</b><br><span class="tiny muted">تبدي 100 · ' + (pts.late + pts.early + pts.noshow ? 'تأخير <span class="num">' + pts.late + '</span> · طلعة قبل الوقت <span class="num">' + pts.early + '</span> · غياب <span class="num">' + pts.noshow + '</span>' : 'ما انخصم منك شي') + '</span></span></div>' : '') +
         (mine.length ? '<h2 class="t t3 mt2">حجوزاتي</h2><div class="col mt" style="gap:10px">' + mine.map(myCard).join('') + '</div>' : '') +
         '<div class="row mt2" style="gap:8px"><button class="chip' + (wkOff === 0 ? ' on' : '') + '" data-w="0">هالأسبوع</button><button class="chip' + (wkOff === 1 ? ' on' : '') + '" data-w="1">الأسبوع الجاي</button></div>' +
         (!canWeek ? '<div class="card mt" style="background:#FBF3D9;box-shadow:none"><b>حجز الأسبوع الجاي ينفتح إلك ' + LV_OPEN[lv] + '</b><br><span class="small">' + (A.LEVELS[lv] || A.LEVELS.bronze).e + ' اللي مستواه أعلى يحجز قبل، ويرن موبايلك لما يجي دورك</span></div>' :
@@ -269,7 +269,7 @@
             return '<div class="card row" style="gap:12px;' + (my ? 'box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)' : full || past ? 'opacity:.55' : '') + '"><span class="grow"><b style="font-size:18px">' + t12(s.starts) + ' – ' + t12(s.ends) + '</b><br><span class="tiny muted">' + (my ? 'محجوزلك ✓' : full ? 'ممتلئ' : 'باقي <span class="num">' + (s.capacity - n) + '</span> من <span class="num">' + s.capacity + '</span>') + '</span></span>' +
               (my || full || past ? '' : myDay.has(sel) ? '<span class="tiny muted">عندك شفت باليوم</span>' : '<button class="btn sm" data-bk="' + s.id + '">احجز</button>') + '</div>';
           }).join('') : '<p class="small muted">ماكو شفتات بهذا اليوم</p>') + '</div>') +
-        '<div class="card flat mt2"><b>القواعد</b><p class="small" style="margin:6px 0 0;line-height:1.9">• تبدي الشفت من «بدء الشفت» وانت داخل عانة<br>• التأخير أكثر من 20 دقيقة: ناقص <span class="num">5</span><br>• الطلوع قبل النهاية: ناقص <span class="num">5</span><br>• الغياب بلا إلغاء: ناقص <span class="num">15</span><br>• تلغي قبل يوم عادي، وقبل ساعة بس بسبب (طارئ أو مرض)<br>• حجز الأسبوع الجاي: 🥇 الخميس 6 المغرب · 🥈 الجمعة 10 الصبح · 🥉 الجمعة 4 العصر</p></div></div>';
+        '<div class="card flat mt2"><b>القواعد</b><p class="small" style="margin:6px 0 0;line-height:1.9">• تبدي الشفت من «بدء الشفت» وانت داخل عانة<br>• التأخير أكثر من 20 دقيقة: ناقص <span class="num">5</span><br>• الطلوع قبل النهاية: ناقص <span class="num">5</span><br>• الغياب بلا إلغاء: ناقص <span class="num">15</span><br>• تلغي قبل يوم عادي، وقبل ساعة بس بسبب (طارئ أو مرض)<br>• حجز الأسبوع الجاي: ' + A.LEVELS.gold.e + ' الخميس 6 المغرب · ' + A.LEVELS.silver.e + ' الجمعة 10 الصبح · ' + A.LEVELS.bronze.e + ' الجمعة 4 العصر</p></div></div>';
       A.drvBindOn(root);
       A.$$('[data-w]', root).forEach(x => x.onclick = () => { wkOff = +x.dataset.w; sel = null; draw().catch(A.fail) });
       A.$$('[data-d]', root).forEach(x => x.onclick = () => { sel = x.dataset.d; draw().catch(A.fail) });
@@ -291,7 +291,7 @@
       });
       A.$$('[data-st]', root).forEach(x => x.onclick = async () => {
         x.disabled = true;
-        try { const p = await A.myLocation(); await A.api.shiftStart(x.dataset.st, p[0], p[1]); A.toast('بدا شفتك — بالتوفيق 👌'); await A.ensureDriver(); draw() } catch (e) { if (A.boxErr && A.boxErr(e, () => x.click())) { x.disabled = false; return } A.fail(e); x.disabled = false }
+        try { const p = await A.myLocation(); await A.api.shiftStart(x.dataset.st, p[0], p[1]); A.toast('بدا شفتك — بالتوفيق'); await A.ensureDriver(); draw() } catch (e) { if (A.boxErr && A.boxErr(e, () => x.click())) { x.disabled = false; return } A.fail(e); x.disabled = false }
       });
       A.$$('[data-en]', root).forEach(x => x.onclick = async () => { if (!(await A.ask('خلّصت الشفت؟', '', 'إي، خلّصت'))) return; try { await A.api.shiftEnd(x.dataset.en); draw() } catch (e) { A.fail(e) } });
     };
@@ -312,16 +312,16 @@
       const slotsOf = ymd => (b.slots || []).filter(s => s.dow === dowOf(ymd));
       const root = A.$('#app .page');
       root.innerHTML = A.admHead('الشفتات', '<p class="small muted" style="position:relative;margin:8px 0 0">السائق يحجز شفته، واللي بشفته توصله الطلبات أول</p>') +
-        '<div class="row pad" style="gap:8px;margin-top:14px"><a class="chip" href="#/a/drivers">' + I('back', 14) + ' السواق</a><button class="chip' + (wkOff === 0 ? ' on' : '') + '" data-w="0">هالأسبوع</button><button class="chip' + (wkOff === 1 ? ' on' : '') + '" data-w="1">الأسبوع الجاي</button></div>' +
+        '<div class="row pad" style="gap:8px;margin-top:14px;flex-wrap:wrap"><a class="chip" href="#/a/drivers">' + I('back', 14) + ' السواق</a><button class="chip' + (wkOff === 0 ? ' on' : '') + '" data-w="0">هالأسبوع</button><button class="chip' + (wkOff === 1 ? ' on' : '') + '" data-w="1">الأسبوع الجاي</button></div>' +
         '<div class="scroll-x" style="padding-top:10px">' + days.map(d => { const n = (b.bookings || []).filter(x => x.day === d).length; return '<button class="chip' + (d === sel ? ' on' : '') + '" data-d="' + d + '">' + dayLbl(d, today) + ' <span class="num">' + n + '</span></button>' }).join('') + '</div>' +
         '<div class="pad"><div class="col mt" style="gap:10px">' + (slotsOf(sel).length ? slotsOf(sel).map(s => {
           const bk = (b.bookings || []).filter(x => x.slot_id === s.id && x.day === sel);
-          return '<div class="card" style="' + (s.active ? '' : 'opacity:.55') + '"><div class="row between"><b style="font-size:18px">' + t12(s.starts) + ' – ' + t12(s.ends) + '</b><span class="row" style="gap:6px"><span class="pill ' + (bk.length >= s.capacity ? 'tq' : 'sand') + '"><span class="num">' + bk.length + '/' + s.capacity + '</span></span><button class="icon-btn" data-es="' + s.id + '" aria-label="عدّل">' + I('edit', 18, '#0B7F7B') + '</button></span></div>' +
+          return '<div class="card" style="' + (s.active ? '' : 'opacity:.55') + '"><div class="row between"><b style="font-size:18px">' + t12(s.starts) + ' – ' + t12(s.ends) + '</b><span class="row" style="gap:6px"><span class="pill ' + (bk.length >= s.capacity ? 'tq' : 'sand') + '"><span class="num">' + bk.length + '/' + s.capacity + '</span></span><button class="icon-btn" data-es="' + s.id + '" aria-label="عدّل">' + I('edit', 18, '#0A7874') + '</button></span></div>' +
             (bk.length ? '<div class="col mt" style="gap:6px">' + bk.map(x => '<div class="row" style="gap:8px"><span style="font-size:16px">' + (A.LEVELS[x.level] || A.LEVELS.bronze).e + '</span><span class="grow small"><b>' + esc(x.name || '') + '</b></span><span class="pill ' + (x.started_at && !x.ended_at ? 'tq' : x.ended_at ? 'sand' : new Date(x.starts_at).getTime() < Date.now() ? 'orange' : 'mint') + '" style="height:24px;font-size:11px">' + (x.started_at && !x.ended_at ? 'بالشفت' : x.ended_at ? 'خلص' : new Date(x.starts_at).getTime() < Date.now() ? 'ما بدا' : 'محجوز') + '</span></div>').join('') + '</div>' : '<p class="tiny muted" style="margin:6px 0 0">محد حاجز بعد</p>') + '</div>';
         }).join('') : '<p class="small muted">ماكو شفتات بهذا اليوم</p>') + '</div>' +
         '<button class="btn mt" id="ns">' + I('plus', 18, '#fff', 2.6) + 'شفت جديد</button>' +
         '<div class="card flat mt"><b>كل الشفتات بالأسبوع</b><div class="col mt" style="gap:6px">' + ((b.slots || []).length ? DAYS.map((dn, i) => { const l = (b.slots || []).filter(s => s.dow === i); return l.length ? '<div class="row" style="gap:8px;align-items:flex-start"><b class="small" style="width:70px;flex:none">' + dn + '</b><span class="row grow" style="gap:6px;flex-wrap:wrap">' + l.map(s => '<span class="pill sand">' + t12(s.starts) + '–' + t12(s.ends) + ' · <span class="num">' + s.capacity + '</span></span>').join('') + '</span></div>' : '' }).join('') : '<p class="small muted">بعد ما سويت شفتات — اضغط «شفت جديد»</p>') + '</div></div>' +
-        '<p class="tiny muted mt">حجز الأسبوع الجاي: 🥇 الخميس 6 المغرب · 🥈 الجمعة 10 الصبح · 🥉 الجمعة 4 العصر</p></div>';
+        '<p class="tiny muted mt">حجز الأسبوع الجاي: ' + A.LEVELS.gold.e + ' الخميس 6 المغرب · ' + A.LEVELS.silver.e + ' الجمعة 10 الصبح · ' + A.LEVELS.bronze.e + ' الجمعة 4 العصر</p></div>';
       A.$$('[data-w]', root).forEach(x => x.onclick = () => { wkOff = +x.dataset.w; sel = null; draw().catch(A.fail) });
       A.$$('[data-d]', root).forEach(x => x.onclick = () => { sel = x.dataset.d; draw().catch(A.fail) });
       A.$('#ns', root).onclick = () => slotSheet(null, dowOf(sel), () => draw().catch(() => { }));

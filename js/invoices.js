@@ -8,8 +8,8 @@
   const thisM = () => mKey(new Date());
   // الحالة: مسدّدة · باقي · متأخرة (الشهر خلص وفاتت مهلة التسديد)
   const state = (x, month, days) => {
-    if (x.remaining < 0) return ['owed', 'إلك عند فرات', '#0B7F7B', '#E3F6F4'];
-    if (!x.due || x.remaining <= 0) return ['paid', 'مسدّدة', '#0B7F7B', '#E3F6F4'];
+    if (x.remaining < 0) return ['owed', 'إلك عند فرات', '#0A7874', '#E3F6F4'];
+    if (!x.due || x.remaining <= 0) return ['paid', 'مسدّدة', '#0A7874', '#E3F6F4'];
     const end = new Date(addM(month, 1)).getTime() + (days || 7) * 864e5;
     if (Date.now() > end) return ['late', 'متأخرة', '#C2410C', '#FDEEE6'];
     if (x.remaining < x.due) return ['part', 'جزء منها', '#8A6A10', '#FBF3D9'];
@@ -27,8 +27,8 @@
       '<span style="height:6px;background:' + st[2] + '"></span><span style="padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;width:100%">' +
       '<span class="row between" style="gap:6px"><b style="font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + title + '</b><span class="pill" style="flex:none;height:22px;font-size:11px;background:' + st[3] + ';color:' + st[2] + '">' + st[1] + '</span></span>' +
       '<span class="tiny muted">' + sub + '</span><b class="t num" style="font-size:24px;line-height:1.1">' + fmt(x.due) + '</b>' +
-      '<span style="height:6px;border-radius:4px;background:#F0EBE1;overflow:hidden"><span style="display:block;height:100%;width:' + pc + '%;background:' + st[2] + '"></span></span>' +
-      '<span class="tiny" style="color:' + (x.remaining > 0 ? st[2] : '#0B7F7B') + ';font-weight:700">' + (x.remaining > 0 ? 'باقي <span class="num">' + fmt(x.remaining) + '</span>' : x.remaining < 0 ? 'إلك <span class="num">' + fmt(-x.remaining) + '</span> (خصومات)' : 'كلها مسدّدة ✓') + '</span></span></button>';
+      '<span style="height:6px;border-radius:4px;background:#ECE6DA;overflow:hidden"><span style="display:block;height:100%;width:' + pc + '%;background:' + st[2] + '"></span></span>' +
+      '<span class="tiny" style="color:' + (x.remaining > 0 ? st[2] : '#0A7874') + ';font-weight:700">' + (x.remaining > 0 ? 'باقي <span class="num">' + fmt(x.remaining) + '</span>' : x.remaining < 0 ? 'إلك <span class="num">' + fmt(-x.remaining) + '</span> (خصومات)' : 'كلها مسدّدة ✓') + '</span></span></button>';
   };
 
   // الفاتورة نفسها: ورقة
@@ -51,8 +51,8 @@
       '<p style="margin:14px 0 4px"><span class="tiny muted">إلى</span><br><b style="font-size:17px">' + esc(v.name || '') + '</b></p>' +
       '<span style="position:absolute;top:70px;left:14px;transform:rotate(-14deg);border:3px solid ' + st[2] + ';color:' + st[2] + ';border-radius:12px;padding:2px 10px;font-weight:800;opacity:.85">' + st[1] + '</span>' +
       '<div class="mt">' + (shop ? line('الطلبات اللي وصلت', '<span class="num">' + s.orders + '</span>') + line('مبيعاتك', fmt(s.sales)) + (s.disc_shop ? line('خصومات كوبونات عليك', '−' + fmt(s.disc_shop), false, '#C2410C') : '') + line('عمولة فرات <span class="num">' + Math.round((v.rate || 0.05) * 1000) / 10 + '%</span>', fmt(s.due), true)
-        : line('توصيلاتك', '<span class="num">' + s.orders + '</span>') + line('أجورك (كلها إلك)', fmt(s.fees), false, '#0B7F7B') + (s.disc_app ? line('خصومات تتحملها فرات', '−' + fmt(s.disc_app), false, '#0B7F7B') : '') + line('رسوم الخدمة لفرات', fmt(s.due), true)) +
-      line('سدّدت', fmt(s.paid), false, '#0B7F7B') + '<div class="row between" style="padding:12px 0 4px"><b>' + (s.remaining < 0 ? 'إلك عند فرات' : 'الباقي') + '</b><b class="t num" style="font-size:26px;color:' + (s.remaining > 0 ? st[2] : '#0B7F7B') + '">' + fmt(Math.abs(s.remaining)) + '</b></div></div>' +
+        : line('توصيلاتك', '<span class="num">' + s.orders + '</span>') + line('أجورك (كلها إلك)', fmt(s.fees), false, '#0A7874') + (s.disc_app ? line('خصومات تتحملها فرات', '−' + fmt(s.disc_app), false, '#0A7874') : '') + line('رسوم الخدمة لفرات', fmt(s.due), true)) +
+      line('سدّدت', fmt(s.paid), false, '#0A7874') + '<div class="row between" style="padding:12px 0 4px"><b>' + (s.remaining < 0 ? 'إلك عند فرات' : 'الباقي') + '</b><b class="t num" style="font-size:24px;color:' + (s.remaining > 0 ? st[2] : '#0A7874') + '">' + fmt(Math.abs(s.remaining)) + '</b></div></div>' +
       ((v.days || []).length ? '<p class="lbl" style="margin:12px 0 6px">كل يوم</p><div class="row" style="align-items:flex-end;gap:3px;height:70px" dir="ltr">' + allDays.map(d => '<div class="grow" style="min-width:0;border-radius:3px 3px 0 0;background:' + (d.empty ? '#ECE6DA' : d.paid ? '#1BB5B0' : '#0F2A44') + ';height:' + (d.empty ? 3 : Math.max(6, (shop ? d.sales : d.fees) / mx * 66)) + 'px"></div>').join('') + '</div>' +
         '<p class="tiny muted" style="margin:6px 0 0"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#1BB5B0"></span> مسدّد &nbsp; <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0F2A44"></span> بعده</p>' : '') +
       ((v.payments || []).length ? '<p class="lbl" style="margin:12px 0 4px">الوصولات</p>' + v.payments.map(p => '<div class="row between small" style="padding:5px 0"><span>وصل <span class="num">#' + p.no + '</span> · ' + A.dayLabel(p.created_at) + '</span><b class="num">' + fmt(p.amount) + '</b></div>').join('') : '') +
@@ -78,8 +78,8 @@
       A.$('#app .page').innerHTML = A.admHead('الفواتير', '<div class="row between mt" style="position:relative"><button class="icon-btn glass" id="mp" aria-label="الشهر اللي قبله">' + I('fwd', 18, '#fff', 2.6) + '</button><b class="t t3">' + mName(month) + '</b><button class="icon-btn glass" id="mn" aria-label="الشهر اللي بعده"' + (month >= thisM() ? ' disabled style="opacity:.3"' : '') + '>' + I('back', 18, '#fff', 2.6) + '</button></div>') +
         '<div class="pad"><div class="row mt" style="gap:8px"><button class="chip' + (party === 'shop' ? ' on' : '') + '" data-p="shop" style="flex:1;justify-content:center">' + I('shop', 16, party === 'shop' ? '#fff' : '#0F2A44') + ' المحلات</button><button class="chip' + (party === 'driver' ? ' on' : '') + '" data-p="driver" style="flex:1;justify-content:center">' + I('moto', 16, party === 'driver' ? '#fff' : '#0F2A44') + ' السواق</button></div>' +
         (list == null ? '<div class="spin"></div>' :
-          '<div class="card mt"><div class="row between"><span><span class="small muted">' + (party === 'shop' ? 'عمولة' : 'رسوم خدمة') + ' ' + mName(month) + '</span><br><b class="t num" style="font-size:30px">' + fmt(due) + '</b></span><span style="text-align:left"><span class="small muted">باقي</span><br><b class="t num" style="font-size:22px;color:' + (rem ? '#C2410C' : '#0B7F7B') + '">' + fmt(rem) + '</b></span></div>' +
-          '<div style="height:10px;border-radius:6px;background:#F0EBE1;margin-top:10px;overflow:hidden"><div style="height:100%;width:' + pc + '%;background:#1BB5B0"></div></div><p class="tiny muted" style="margin:6px 0 0">وصل <span class="num">' + pc + '%</span> · <span class="num">' + list.length + '</span> ' + (party === 'shop' ? 'محل' : 'سائق') + '</p></div>' +
+          '<div class="card mt"><div class="row between"><span><span class="small muted">' + (party === 'shop' ? 'عمولة' : 'رسوم خدمة') + ' ' + mName(month) + '</span><br><b class="t num" style="font-size:28px">' + fmt(due) + '</b></span><span style="text-align:left"><span class="small muted">باقي</span><br><b class="t num" style="font-size:22px;color:' + (rem ? '#C2410C' : '#0A7874') + '">' + fmt(rem) + '</b></span></div>' +
+          '<div style="height:10px;border-radius:8px;background:#ECE6DA;margin-top:10px;overflow:hidden"><div style="height:100%;width:' + pc + '%;background:#1BB5B0"></div></div><p class="tiny muted" style="margin:6px 0 0">وصل <span class="num">' + pc + '%</span> · <span class="num">' + list.length + '</span> ' + (party === 'shop' ? 'محل' : 'سائق') + '</p></div>' +
           (list.length ? '<div class="mt2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' + list.map(x => ticket(x, month, days, esc(x.name || ''), '<span class="num">' + x.orders + '</span> طلب' + (party === 'shop' ? ' · مبيعات <span class="num">' + fmt(x.sales) + '</span>' : ' · أجور <span class="num">' + fmt(x.fees) + '</span>'), 'data-inv="' + x.id + '"')).join('') + '</div>'
             : '<div class="empty">' + I('doc', 54, '#9FB3C4', 1.6) + '<p class="t t3">ماكو فواتير بهذا الشهر</p><p class="small">الفاتورة تنسوى من الطلبات اللي وصلت</p></div>')) + '</div>';
       const R = A.$('#app .page');
@@ -99,7 +99,7 @@
     let list = []; try { list = await A.api.myInvoices(party, id) } catch (e) { A.fail(e) }
     const days = Number(S.settings && S.settings.pay_days) || 7, rem = list.reduce((a, x) => a + x.remaining, 0);
     A.$('#app .page').innerHTML = '<div class="hdr-navy" style="padding-bottom:24px"><div class="row between"><button class="icon-btn glass" id="bk" aria-label="رجوع">' + I('back', 20, '#fff', 2.6) + '</button></div><h1 class="t t1 mt">فواتيري</h1>' +
-      '<p class="muted" style="margin:2px 0 0">' + (rem > 0 ? 'عليك لفرات <b class="num" style="color:#FBD38D">' + fmt(rem) + '</b> د.ع' : rem < 0 ? 'إلك عند فرات <b class="num" style="color:#1BB5B0">' + fmt(-rem) + '</b> د.ع' : 'كلها مسدّدة ✓') + '</p></div>' +
+      '<p class="muted" style="margin:2px 0 0">' + (rem > 0 ? 'عليك لفرات <b class="num" style="color:#F2D9A6">' + fmt(rem) + '</b> د.ع' : rem < 0 ? 'إلك عند فرات <b class="num" style="color:#1BB5B0">' + fmt(-rem) + '</b> د.ع' : 'كلها مسدّدة ✓') + '</p></div>' +
       '<div class="pad">' + (list.length ? '<div class="mt" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' + list.map(x => ticket(x, x.month, days, mName(x.month), '<span class="num">' + x.orders + '</span> طلب' + (party === 'shop' ? ' · مبيعات <span class="num">' + fmt(x.sales) + '</span>' : ' · أجورك <span class="num">' + fmt(x.fees) + '</span>'), 'data-m="' + x.month + '"')).join('') + '</div>'
         : '<div class="empty">' + I('doc', 54, '#9FB3C4', 1.6) + '<p class="t t3">بعد ماكو فواتير</p><p class="small">من يوصل أول طلب تنسوى فاتورة الشهر</p></div>') + '</div>';
     A.$('#bk').onclick = () => A.go(party === 'shop' ? '/s/money' : '/d/money');

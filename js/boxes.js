@@ -4,9 +4,9 @@
   const REASONS = ['الصندوق وصخ', 'مكسور أو ما يتسكّر', 'مو صندوق توصيل', 'الصورة مو واضحة'];
 
   // ورقة «صوّر صندوقك»
-  A.boxSheet = (onDone, why) => A.sheet('<div style="text-align:center"><div style="width:88px;height:88px;border-radius:28px;background:#E3F6F4;margin:4px auto 10px;display:flex;align-items:center;justify-content:center;font-size:44px">📦</div>' +
+  A.boxSheet = (onDone, why) => A.sheet('<div style="text-align:center"><div style="width:88px;height:88px;border-radius:28px;background:#E3F6F4;margin:4px auto 10px;display:flex;align-items:center;justify-content:center">' + I('box', 48, '#0A7874', 1.8) + '</div>' +
     '<h2 class="t t2" style="margin:0">صوّر صندوقك من جوّا</h2><p class="muted" style="margin:6px 0 0">' + (why || 'مرة وحدة باليوم، قبل ما تشتغل — حتى الأكل يوصل نظيف') + '</p></div>' +
-    '<div class="card flat mt" style="text-align:right"><p class="small" style="margin:0;line-height:1.9">✅ افتح الصندوق وصوّر جوّاه<br>✅ خلي الصورة واضحة بالضوء<br>❌ لا تصوّر وجهك أو ناس</p></div>' +
+    '<div class="card flat mt" style="text-align:right"><p class="small" style="margin:0;line-height:1.9">' + I('check', 16, '#0A7874', 2.6) + ' افتح الصندوق وصوّر جوّاه<br>' + I('check', 16, '#0A7874', 2.6) + ' خلي الصورة واضحة بالضوء<br>' + I('x', 16, '#C2410C', 2.6) + ' لا تصوّر وجهك أو ناس</p></div>' +
     '<button class="btn mt" id="snap" style="height:62px">' + I('cam', 22, '#fff') + 'صوّر هسه</button>', (el, close) => {
       A.$('#snap', el).onclick = async () => {
         const b = A.$('#snap', el);
@@ -20,11 +20,11 @@
   A.drvBoxCard = async el => {
     if (!el) return; let b = null; try { b = await A.api.boxState() } catch (e) { return }
     const st = b && b.state;
-    el.innerHTML = st === 'rejected' ? '<div class="card row mt" style="background:#FDEEE6;box-shadow:none;gap:12px"><span style="font-size:26px">📦</span><span class="grow"><b style="color:#C2410C">صندوقك ما انقبل</b><br><span class="small">' + esc(b.note || '') + ' — نظّفه وصوّره مرة ثانية</span></span><button class="btn sm" data-box style="width:auto">صوّر</button></div>'
-      : st === 'need' && b.asked ? '<div class="card row mt" style="background:#FBF3D9;box-shadow:none;gap:12px"><span style="font-size:26px">📦</span><span class="grow"><b>الإدارة تطلب صورة صندوقك</b><br><span class="small muted">صوّره هسه من جوّا</span></span><button class="btn sm" data-box style="width:auto">صوّر</button></div>'
-        : st === 'need' ? '<div class="card row mt" style="box-shadow:none;background:#E8EEF4;gap:12px"><span style="font-size:26px">📦</span><span class="grow"><b>فحص الصندوق اليومي</b><br><span class="small muted">صوّره قبل ما تشتغل</span></span><button class="btn sm" data-box style="width:auto">صوّر</button></div>'
-          : st === 'pending' ? '<p class="small muted mt" style="margin-bottom:0">📦 صورة صندوقك تنتظر الإدارة — تگدر تشتغل</p>'
-            : st === 'ok' ? '<p class="small mt" style="margin-bottom:0;color:#0B7F7B;font-weight:700">🧼 صندوقك مفحوص اليوم ✓</p>' : '';
+    el.innerHTML = st === 'rejected' ? '<div class="card row mt" style="background:#FDEEE6;box-shadow:none;gap:12px"><span style="display:flex">' + I('box', 26, '#C2410C') + '</span><span class="grow"><b style="color:#C2410C">صندوقك ما انقبل</b><br><span class="small">' + esc(b.note || '') + ' — نظّفه وصوّره مرة ثانية</span></span><button class="btn sm" data-box style="width:auto">صوّر</button></div>'
+      : st === 'need' && b.asked ? '<div class="card row mt" style="background:#FBF3D9;box-shadow:none;gap:12px"><span style="display:flex">' + I('box', 26, '#8A6A10') + '</span><span class="grow"><b>الإدارة تطلب صورة صندوقك</b><br><span class="small muted">صوّره هسه من جوّا</span></span><button class="btn sm" data-box style="width:auto">صوّر</button></div>'
+        : st === 'need' ? '<div class="card row mt" style="box-shadow:none;background:#E8EEF4;gap:12px"><span style="display:flex">' + I('box', 26, '#0F2A44') + '</span><span class="grow"><b>فحص الصندوق اليومي</b><br><span class="small muted">صوّره قبل ما تشتغل</span></span><button class="btn sm" data-box style="width:auto">صوّر</button></div>'
+          : st === 'pending' ? '<p class="small muted mt" style="margin-bottom:0">' + I('box', 14) + ' صورة صندوقك تنتظر الإدارة — تگدر تشتغل</p>'
+            : st === 'ok' ? '<p class="small mt" style="margin-bottom:0;color:#0A7874;font-weight:700">' + I('sparkle', 14, '#0A7874') + ' صندوقك مفحوص اليوم ✓</p>' : '';
     const bt = A.$('[data-box]', el); if (bt) bt.onclick = () => A.boxSheet(() => A.drvRefresh && A.drvRefresh());
   };
 
@@ -49,7 +49,7 @@
         '<div class="pad">' + (pend.length ? '<h2 class="t t3 mt2">تنتظرك <span class="num muted small">' + pend.length + '</span></h2><div class="mt" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' + pend.map(card).join('') + '</div>' : '') +
         (done.length ? '<h2 class="t t3 mt2">شفتها</h2><div class="mt" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' + done.map(card).join('') + '</div>' : '') +
         (!v.boxes.length ? '<div class="empty">' + I('cam', 54, '#9FB3C4', 1.6) + '<p class="t t3">ماكو صور بعد</p><p class="small">من يشتغل سائق ويصوّر صندوقه تطلع هنا</p></div>' : '') +
-        ((v.missing || []).length && day === 0 ? '<h2 class="t t3 mt2">ما صوّروا اليوم</h2><div class="card mt" style="padding:2px 14px">' + v.missing.map(d => '<div class="row" style="padding:10px 0;border-bottom:1px solid #F0EBE1;gap:10px"><span style="width:10px;height:10px;border-radius:50%;flex:none;background:' + (d.online ? '#1BB5B0' : '#CFD8DF') + '"></span><b class="grow">' + esc(d.name || '') + '</b>' + (d.box_ask ? '<span class="tiny muted">طلبت منه</span>' : '<button class="btn sm ghost" data-ask="' + d.id + '" style="width:auto">اطلب صورة</button>') + '</div>').join('') + '</div>' : '') + '</div>';
+        ((v.missing || []).length && day === 0 ? '<h2 class="t t3 mt2">ما صوّروا اليوم</h2><div class="card mt" style="padding:2px 14px">' + v.missing.map(d => '<div class="row" style="padding:10px 0;border-bottom:1px solid #ECE6DA;gap:10px"><span style="width:10px;height:10px;border-radius:50%;flex:none;background:' + (d.online ? '#1BB5B0' : '#B9CCDB') + '"></span><b class="grow">' + esc(d.name || '') + '</b>' + (d.box_ask ? '<span class="tiny muted">طلبت منه</span>' : '<button class="btn sm ghost" data-ask="' + d.id + '" style="width:auto">اطلب صورة</button>') + '</div>').join('') + '</div>' : '') + '</div>';
       bind();
     };
     const bind = () => {

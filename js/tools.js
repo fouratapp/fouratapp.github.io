@@ -32,7 +32,7 @@
       root.innerHTML = A.admHead('إشعار للزبائن', '<p class="small muted" style="position:relative;margin:8px 0 0">يوصل لكل اللي مشغّلين الإشعارات، حتى لو التطبيق مسدود</p>') +
         '<div class="pad">' +
         '<p class="lbl mt">لمنو يروح؟</p><div class="row" style="gap:8px;flex-wrap:wrap">' + TARGETS.map(([k, t, ic]) => '<button type="button" class="chip' + (d.target === k ? ' on' : '') + '" data-t="' + k + '">' + I(ic, 16, d.target === k ? '#fff' : '#0F2A44') + ' ' + t + '</button>').join('') + '</div>' +
-        '<p class="lbl mt2">العنوان <span class="tiny muted num" id="c1">' + d.title.length + '/60</span></p><label class="field"><input id="ti" maxlength="60" placeholder="مثلاً: خصم 20% على المشويات اليوم 🔥" value="' + esc(d.title) + '"></label>' +
+        '<p class="lbl mt2">العنوان <span class="tiny muted num" id="c1">' + d.title.length + '/60</span></p><label class="field"><input id="ti" maxlength="60" placeholder="مثلاً: خصم 20% على المشويات اليوم" value="' + esc(d.title) + '"></label>' +
         '<p class="lbl mt">الكلام <span class="tiny muted">(مو ضروري)</span> <span class="tiny muted num" id="c2">' + d.body.length + '/160</span></p><textarea class="area" id="bo" maxlength="160" placeholder="مثلاً: لحد الساعة 11 بالليل، من مشويات الديرة">' + esc(d.body) + '</textarea>' +
         (opens() ? '<p class="lbl mt">من يدوس عليه يفتح</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="chip' + (d.url === '/home' ? ' on' : '') + '" data-u="/home">الرئيسية</button><button type="button" class="chip' + (d.url === '/offers' ? ' on' : '') + '" data-u="/offers">العروض</button>' +
           '<label class="field" style="height:44px;flex:1;min-width:150px;padding:0 10px' + (d.url.startsWith('/shop/') ? ';box-shadow:inset 0 0 0 2px #1BB5B0' : '') + '"><select id="us"><option value="">محل معيّن…</option>' + shops.map(s => '<option value="/shop/' + s.id + '"' + (d.url === '/shop/' + s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label></div>' : '') +
@@ -73,7 +73,7 @@
       '<label class="field mt">' + I('search', 18, '#7D8E9E') + '<input id="q" placeholder="دوّر على المحل"></label>' +
       '<div class="col mt" id="ls" style="gap:8px;max-height:44vh;overflow:auto"></div><button class="btn mt" id="go" disabled>اختار محل</button>', (el, close) => {
         const paint = q => {
-          A.$('#ls', el).innerHTML = list.filter(s => !q || s.name.includes(q)).map(s => '<button type="button" class="card row" data-s="' + s.id + '" style="border:0;text-align:right;gap:12px;box-shadow:' + (to && to.id === s.id ? 'inset 0 0 0 2px #1BB5B0' : 'var(--shadow)') + '">' + A.logoBox(s, 42, 12) + '<span class="grow"><b>' + esc(s.name) + '</b><br><span class="tiny muted">' + (A.TYPES[s.type] || '') + (s.status !== 'active' ? ' · ما مفعّل' : '') + '</span></span>' + (to && to.id === s.id ? I('check', 20, '#0B7F7B', 3) : '') + '</button>').join('') || '<p class="small muted">ماكو</p>';
+          A.$('#ls', el).innerHTML = list.filter(s => !q || s.name.includes(q)).map(s => '<button type="button" class="card row" data-s="' + s.id + '" style="border:0;text-align:right;gap:12px;box-shadow:' + (to && to.id === s.id ? 'inset 0 0 0 2px #1BB5B0' : 'var(--shadow)') + '">' + A.logoBox(s, 42, 12) + '<span class="grow"><b>' + esc(s.name) + '</b><br><span class="tiny muted">' + (A.TYPES[s.type] || '') + (s.status !== 'active' ? ' · ما مفعّل' : '') + '</span></span>' + (to && to.id === s.id ? I('check', 20, '#0A7874', 3) : '') + '</button>').join('') || '<p class="small muted">ماكو</p>';
           A.$$('[data-s]', el).forEach(b => b.onclick = () => { to = list.find(s => s.id === b.dataset.s); paint(A.$('#q', el).value.trim()); const g = A.$('#go', el); g.disabled = false; g.textContent = 'انسخه إلى «' + to.name + '»' });
         };
         paint('');
@@ -94,7 +94,7 @@
   };
 
   // ═════════ سجل التعديلات ═════════
-  const K_IC = { product: ['menu', '#0B7F7B', '#E3F6F4'], category: ['grid', '#0B7F7B', '#E3F6F4'], menu: ['grid', '#0B7F7B', '#E3F6F4'], shop: ['shop', '#0F2A44', '#E8EEF4'],
+  const K_IC = { product: ['menu', '#0A7874', '#E3F6F4'], category: ['grid', '#0A7874', '#E3F6F4'], menu: ['grid', '#0A7874', '#E3F6F4'], shop: ['shop', '#0F2A44', '#E8EEF4'],
     order: ['receipt', '#C2410C', '#FDEEE6'], money: ['wallet', '#8A6A10', '#FBF3D9'], settings: ['gear', '#0F2A44', '#E8EEF4'], broadcast: ['bell', '#8A6A10', '#FBF3D9'],
     driver: ['moto', '#0F2A44', '#E8EEF4'], person: ['user', '#0F2A44', '#E8EEF4'], coupon: ['tag', '#8A6A10', '#FBF3D9'] };
   const FILTERS_ADMIN = [['', 'الكل'], ['product,category,menu', 'المنيو'], ['shop', 'المحلات'], ['order', 'الطلبات'], ['money', 'الفلوس'], ['driver', 'السواق'], ['coupon', 'الكوبونات'], ['settings,broadcast,person', 'الإعدادات']];

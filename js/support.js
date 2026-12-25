@@ -8,8 +8,8 @@
   const bubble = (m, mineSide) => {
     const mine = mineSide(m);
     return '<div style="display:flex;justify-content:' + (mine ? 'flex-start' : 'flex-end') + ';margin:6px 0">' +
-      '<div style="max-width:82%;padding:10px 14px;border-radius:20px;' + (mine ? 'border-top-right-radius:6px;background:#0B7F7B;color:#fff' : 'border-top-left-radius:6px;background:#fff;color:#0F2A44;box-shadow:var(--shadow)') + '">' +
-      (!mine && m.from_staff ? '<span class="tiny" style="display:block;font-weight:700;color:#0B7F7B;margin-bottom:2px">دعم فرات</span>' : '') +
+      '<div style="max-width:82%;padding:10px 14px;border-radius:20px;' + (mine ? 'border-top-right-radius:6px;background:#0A7874;color:#fff' : 'border-top-left-radius:6px;background:#fff;color:#0F2A44;box-shadow:var(--shadow)') + '">' +
+      (!mine && m.from_staff ? '<span class="tiny" style="display:block;font-weight:700;color:#0A7874;margin-bottom:2px">دعم فرات</span>' : '') +
       '<span style="white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.6">' + esc(m.body) + '</span>' +
       '<span class="tiny" style="display:block;margin-top:4px;opacity:.7;text-align:left" dir="ltr">' + when(m.created_at) + (mine && m.read_at ? ' ✓✓' : '') + '</span></div></div>';
   };
@@ -26,7 +26,7 @@
       '<div id="ms" class="pad" style="flex:1;padding-top:10px;padding-bottom:110px"><div class="spin"></div></div>' +
       '<div style="position:fixed;bottom:0;left:0;right:0;max-width:520px;margin:0 auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;box-shadow:0 -8px 24px rgba(15,42,68,.08);display:flex;gap:10px;align-items:flex-end;z-index:3">' +
       '<textarea id="tx" rows="1" maxlength="1000" placeholder="' + (staff ? 'اكتب ردّك…' : 'اكتب رسالتك…') + '" style="flex:1;resize:none;border:0;background:#F4F1EA;border-radius:22px;padding:12px 16px;font:inherit;font-size:15px;max-height:120px;color:#0F2A44"></textarea>' +
-      '<button class="icon-btn" id="sd" aria-label="دز" style="background:#0B7F7B;width:48px;height:48px;flex:none">' + I('fwd', 22, '#fff', 2.4) + '</button></div></div>', 'temp');
+      '<button class="icon-btn" id="sd" aria-label="دز" style="background:#0A7874;width:48px;height:48px;flex:none">' + I('fwd', 22, '#fff', 2.4) + '</button></div></div>', 'temp');
     const box = A.$('#ms', ov), tx = A.$('#tx', ov);
     let msgs = [], gone = false;
     const mineSide = m => staff ? m.from_staff : !m.from_staff;
@@ -66,7 +66,7 @@
   };
   // صف «احجي ويّانا» بأي قائمة (الزبون/المحل/السائق)
   A.supportRow = function (id) {
-    return '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('chat', 20, '#0B7F7B') + '</span><span class="grow"><b>احجي ويّانا</b><br><span class="tiny muted">أي سؤال أو مشكلة، الإدارة ترد عليك</span></span><span class="pill orange" data-sup-dot style="display:none"></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>';
+    return '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #ECE6DA;background:none;text-align:right"><span class="ico">' + I('chat', 20, '#0A7874') + '</span><span class="grow"><b>احجي ويّانا</b><br><span class="tiny muted">أي سؤال أو مشكلة، الإدارة ترد عليك</span></span><span class="pill orange" data-sup-dot style="display:none"></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>';
   };
   A.bindSupportRow = function (root, id, role) {
     const b = A.$('#' + id, root); if (!b) return;

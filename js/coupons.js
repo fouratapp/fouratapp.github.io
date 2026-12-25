@@ -10,7 +10,7 @@
   const payerText = p => p >= 100 ? 'على المحل' : p > 0 ? 'نص بنص ويّا المحل' : 'على فرات';
   const day = iso => iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Baghdad' }) : '';
   const state = c => !c.active ? 'off' : c.ends_at && new Date(c.ends_at) < Date.now() ? 'ended' : c.uses_limit && c.used >= c.uses_limit ? 'full' : c.starts_at && new Date(c.starts_at) > Date.now() ? 'soon' : 'on';
-  const ST = { on: ['شغّال', '#0B7F7B', '#E3F6F4'], soon: ['ما بدا بعد', '#8A6A10', '#FBF3D9'], off: ['موقوف', '#7D8E9E', '#ECE6DA'], ended: ['خلص وقته', '#C2410C', '#FDEEE6'], full: ['انستعمل كله', '#C2410C', '#FDEEE6'] };
+  const ST = { on: ['شغّال', '#0A7874', '#E3F6F4'], soon: ['ما بدا بعد', '#8A6A10', '#FBF3D9'], off: ['موقوف', '#7D8E9E', '#ECE6DA'], ended: ['خلص وقته', '#C2410C', '#FDEEE6'], full: ['انستعمل كله', '#C2410C', '#FDEEE6'] };
   const randCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s };
 
   // ورقة الكوبون (جديد أو تعديل) — تنفتح من الكوبونات أو من «كوبون هدية» للزبون
@@ -95,12 +95,12 @@
         '<span class="grow col" style="gap:5px;padding:12px 14px;min-width:0">' +
         '<span class="row between" style="gap:8px"><b style="min-width:0">' + esc(c.title) + '</b><span class="pill" style="height:24px;font-size:11px;flex:none;background:' + st[2] + ';color:' + st[1] + '">' + st[0] + '</span></span>' +
         '<span class="row" style="gap:6px;flex-wrap:wrap">' + (c.code ? '<b class="num" dir="ltr" style="padding:2px 10px;border-radius:8px;background:#F4F1EA;letter-spacing:1px;font-size:13px">' + esc(c.code) + '</b>' : '<span class="pill mint" style="height:24px;font-size:11px">يتطبّق وحده</span>') +
-        (c.for_user ? '<span class="pill sand" style="height:24px;font-size:11px">🎁 ' + esc(c.user_name || 'زبون') + '</span>' : '') + (c.first_only ? '<span class="pill sand" style="height:24px;font-size:11px">أول طلب</span>' : '') + (c.listed === false && !c.for_user ? '<span class="pill sand" style="height:24px;font-size:11px">مخفي</span>' : '') + '</span>' +
+        (c.for_user ? '<span class="pill sand" style="height:24px;font-size:11px">' + I('gift', 12) + ' ' + esc(c.user_name || 'زبون') + '</span>' : '') + (c.first_only ? '<span class="pill sand" style="height:24px;font-size:11px">أول طلب</span>' : '') + (c.listed === false && !c.for_user ? '<span class="pill sand" style="height:24px;font-size:11px">مخفي</span>' : '') + '</span>' +
         '<span class="tiny muted">' + [scopeText(c, shops), c.min_order ? 'من ' + fmt(c.min_order) : '', payerText(c.shop_pct), c.ends_at ? 'لحد ' + A.dayLabel(c.ends_at) : ''].filter(Boolean).join(' · ') + '</span>' +
-        '<span class="row between small" style="margin-top:2px"><span>استعمل <b class="num">' + c.used + '</b>' + (c.uses_limit ? ' من <span class="num">' + c.uses_limit + '</span>' : '') + '</span><span style="color:#0B7F7B">وفّر <b class="num">' + fmt(c.given || 0) + '</b></span></span>' +
+        '<span class="row between small" style="margin-top:2px"><span>استعمل <b class="num">' + c.used + '</b>' + (c.uses_limit ? ' من <span class="num">' + c.uses_limit + '</span>' : '') + '</span><span style="color:#0A7874">وفّر <b class="num">' + fmt(c.given || 0) + '</b></span></span>' +
         (c.uses_limit ? '<span style="height:6px;border-radius:4px;background:#ECE6DA;overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:' + (pct >= 100 ? '#C2410C' : '#1BB5B0') + '"></span></span>' : '') +
         '</span></div>' +
-        '<div class="row between" style="padding:8px 14px;border-top:1px solid #F0EBE1;background:#FBFAF7"><span class="small muted">' + (c.on_shop ? 'منه على المحلات <span class="num">' + fmt(c.on_shop) + '</span>' : c.last_at ? 'آخر استعمال ' + A.dayLabel(c.last_at) : 'بعد ما انستعمل') + '</span>' +
+        '<div class="row between" style="padding:8px 14px;border-top:1px solid #ECE6DA;background:#FBF7F0"><span class="small muted">' + (c.on_shop ? 'منه على المحلات <span class="num">' + fmt(c.on_shop) + '</span>' : c.last_at ? 'آخر استعمال ' + A.dayLabel(c.last_at) : 'بعد ما انستعمل') + '</span>' +
         '<button class="sw' + (c.active ? ' on' : '') + '" data-on="' + c.id + '" aria-label="شغّال"><i></i></button></div></div>';
     };
     const draw = () => {

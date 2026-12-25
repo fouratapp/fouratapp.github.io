@@ -87,7 +87,7 @@
     if (d[0] !== '7') { h.style.color = '#C2410C'; h.textContent = 'رقم الموبايل العراقي يبدي بـ 07'; return }
     const left = 10 - d.length;
     if (left > 0) { h.style.color = '#7D8E9E'; h.textContent = 'باقي ' + left + (left === 1 ? ' رقم' : left === 2 ? ' رقمين' : ' أرقام'); return }
-    h.style.color = '#0B7F7B'; h.textContent = '✓ الرقم كامل';
+    h.style.color = '#0A7874'; h.textContent = '✓ الرقم كامل';
   }
   document.addEventListener('input', e => { const t = e.target; if (t && t.matches && t.matches('input[data-ph]')) fmtPhoneInput(t) }, true);
 
@@ -474,10 +474,11 @@
   // ───────── شاشات منبثقة ─────────
   function sheet(html, onMount) {
     const s = document.createElement('div'); s.className = 'scrim';
-    s.innerHTML = '<div class="sheet" role="dialog"><div class="grab"></div>' + html + '</div>';
+    s.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + html + '</div>';
     const close = () => { s.remove() };
     s.addEventListener('click', e => { if (e.target === s) close() });
     document.body.appendChild(s);
+    nameSwitches(s);
     if (onMount) onMount(s.firstChild, close);
     return close;
   }
@@ -507,7 +508,7 @@
     const up = async () => {
       if (x0 == null) return; x0 = null;
       if (dx > max * 0.72) {
-        busy = true; set(max); el.classList.add('done');
+        busy = true; set(max); el.classList.add('done'); feel(null, 15);
         try { await onDone() } catch (e) { fail(e) }
         busy = false; el.classList.remove('done'); reset();
       } else reset();
@@ -565,8 +566,13 @@
   function view(html, navKey) {
     const app = $('#app');
     app.innerHTML = '<div class="page' + (navKey === false ? ' nonav' : '') + '">' + html + '</div>' + (navKey === false ? '' : nav(navKey));
+    nameSwitches(app);
     $$('.nav [data-go]', app).forEach(b => b.onclick = () => { if (location.hash === '#' + b.dataset.go && window.scrollY > 0) { window.scrollTo({ top: 0, behavior: 'smooth' }); return } go(b.dataset.go) });
     return app.firstChild;
+  }
+  // المفاتيح بلا اسم: ناخذ اسمها من السطر اللي هي بي (لقارئ الشاشة)
+  function nameSwitches(root) {
+    $$('.sw:not([aria-label])', root).forEach(b => { const r = b.closest('.row'); const t = r && r.querySelector('b'); if (t) b.setAttribute('aria-label', t.textContent.trim().slice(0, 60)) });
   }
   const NAVS = {
     customer: [['/home', 'home', 'الرئيسية'], ['/offers', 'tag', 'العروض'], ['/cart', 'cart', 'السلة'], ['/orders', 'receipt', 'الطلبات'], ['/account', 'user', 'حسابي']],
@@ -631,7 +637,14 @@
     it.qty = Math.max(0, Math.min(99, it.qty + d));
     if (it.qty === 0) delete S.cart.items[k]; else S.cart.items[k] = it;
     if (!Object.keys(S.cart.items).length) S.cart = { shopId: null, shopName: '', items: {} };
-    cartSave(); return true;
+    cartSave();
+    if (d > 0) feel('#bar .num, .nav [data-go="/cart"] .dot');
+    return true;
+  }
+  // إحساس صغير: هزّة خفيفة بالتلفون + نبضة على العدّاد
+  function feel(sel, ms) {
+    try { navigator.vibrate && navigator.vibrate(ms || 8) } catch (e) { }
+    if (sel) requestAnimationFrame(() => { const t = document.querySelector(sel); if (t) { t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump') } });
   }
   function cartQtyOf(pid) { return Object.values(S.cart.items || {}).filter(i => i.id === pid).reduce((a, i) => a + i.qty, 0) }
   // ورقة اختيار الحجم/النكهة/الإضافات والعدد — للسلة، والإضافة للطلب، والبديل
@@ -649,8 +662,8 @@
             g.items.map((it, ii) => {
               const on = sel.some(x => x[0] === gi && x[1] === ii);
               return '<button type="button" class="row" data-g="' + gi + '" data-i="' + ii + '" aria-pressed="' + on + '" style="width:100%;min-height:54px;border:0;border-radius:16px;padding:0 14px;gap:12px;text-align:right;color:var(--navy);background:' + (on ? '#E3F6F4' : 'var(--sand2)') + ';box-shadow:inset 0 0 0 2px ' + (on ? '#1BB5B0' : 'transparent') + '">' +
-                '<span style="width:24px;height:24px;flex:none;border-radius:' + (g.t === 'extra' ? '8px' : '50%') + ';border:2px solid ' + (on ? '#0B7F7B' : '#9FB3C4') + ';background:' + (on ? '#0B7F7B' : '#fff') + ';display:flex;align-items:center;justify-content:center">' + (on ? I('check', 14, '#fff', 3) : '') + '</span>' +
-                '<span class="grow" style="font-weight:600;font-size:15px">' + esc(it.n) + '</span><span class="small" style="color:#0B7F7B;font-weight:700">' + (g.t === 'size' ? money(it.p) : it.p ? '+<span class="num">' + fmt(it.p) + '</span>' : '') + '</span></button>';
+                '<span style="width:24px;height:24px;flex:none;border-radius:' + (g.t === 'extra' ? '8px' : '50%') + ';border:2px solid ' + (on ? '#0A7874' : '#9FB3C4') + ';background:' + (on ? '#0A7874' : '#fff') + ';display:flex;align-items:center;justify-content:center">' + (on ? I('check', 14, '#fff', 3) : '') + '</span>' +
+                '<span class="grow" style="font-weight:600;font-size:15px">' + esc(it.n) + '</span><span class="small" style="color:#0A7874;font-weight:700">' + (g.t === 'size' ? money(it.p) : it.p ? '+<span class="num">' + fmt(it.p) + '</span>' : '') + '</span></button>';
             }).join('') + '</div></div>').join('') +
           '<div class="row mt2" style="gap:10px;position:sticky;bottom:0;background:#fff;padding:10px 0 4px"><div class="ctr" style="height:58px"><button data-q="-1" aria-label="نقّص">' + I('minus', 18, '#fff', 2.6) + '</button><span class="num" style="min-width:22px;text-align:center">' + n + '</span><button data-q="1" aria-label="زيد">' + I('plus', 18, '#fff', 2.6) + '</button></div>' +
           '<button class="btn grow" id="ok" style="height:58px;justify-content:space-between;padding:0 18px"><span>' + esc(o.btn || 'أضف') + '</span><span class="num">' + fmt(u.unit * n) + ' د.ع</span></button></div>';
@@ -675,8 +688,8 @@
       const paint = q => {
         const rows = list.filter(p => !q || p.name.includes(q));
         pl.innerHTML = rows.map(p => '<button type="button" class="row" data-pp="' + p.id + '" style="width:100%;border:0;border-radius:16px;padding:8px;background:var(--sand2);text-align:right;color:var(--navy)">' +
-          '<span class="photo" style="width:48px;height:48px;border-radius:12px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 20, '#0B7F7B')) + '</span>' +
-          '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="small" style="color:#0B7F7B;font-weight:700">' + ((p.options || []).some(g => g.t === 'size') ? 'من ' : '') + money(p.price) + '</span></span>' + I('plus', 20, '#0B7F7B', 2.6) + '</button>').join('') || '<p class="muted small" style="text-align:center">ماكو شي بهالاسم</p>';
+          '<span class="photo" style="width:48px;height:48px;border-radius:12px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 20, '#0A7874')) + '</span>' +
+          '<span class="grow"><b>' + esc(p.name) + '</b><br><span class="small" style="color:#0A7874;font-weight:700">' + ((p.options || []).some(g => g.t === 'size') ? 'من ' : '') + money(p.price) + '</span></span>' + I('plus', 20, '#0A7874', 2.6) + '</button>').join('') || '<p class="muted small" style="text-align:center">ماكو شي بهالاسم</p>';
         pl.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { const p = list.find(x => x.id === b.dataset.pp); close(); optionSheet(p, o) });
       };
       el.querySelector('#pq').oninput = e => paint(e.target.value.trim());
@@ -687,9 +700,9 @@
   const liveItems = o => (o.order_items || []).filter(i => !i.removed);
   // مستويات السواق
   const LEVELS = {
-    gold: { t: 'ذهبي', c: '#B8860B', bg: '#FBF3D9', e: '🥇' },
-    silver: { t: 'فضي', c: '#5F6B78', bg: '#EEF1F4', e: '🥈' },
-    bronze: { t: 'برونزي', c: '#9A5B2E', bg: '#F6E9DE', e: '🥉' }
+    gold: { t: 'ذهبي', c: '#B8860B', bg: '#FBF3D9', e: I('medal', 15, '#B8860B') },
+    silver: { t: 'فضي', c: '#5F6B78', bg: '#E8EEF4', e: I('medal', 15, '#5F6B78') },
+    bronze: { t: 'برونزي', c: '#9A5B2E', bg: '#F6E9DE', e: I('medal', 15, '#9A5B2E') }
   };
   const levelPill = l => { const v = LEVELS[l] || LEVELS.bronze; return '<span class="pill" style="background:' + v.bg + ';color:' + v.c + '">' + v.e + ' ' + v.t + '</span>' };
   // الدور: هل الطلب إلي بس هسه؟ ولحد متى (نفس حساب السيرفر offer_holder)

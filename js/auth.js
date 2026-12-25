@@ -52,12 +52,12 @@
   A.pickLocation = function (lat, lng, title) {
     return new Promise(async res => {
       const o = A.overlay(
-        '<div style="position:relative;height:100%;background:#EFE8DA"><div class="map" id="pickmap" style="position:absolute;inset:0"></div>' +
+        '<div style="position:relative;height:100%;background:#ECE6DA"><div class="map" id="pickmap" style="position:absolute;inset:0"></div>' +
         '<div style="position:absolute;top:16px;right:16px;left:16px;z-index:500;display:flex;gap:10px;align-items:center">' +
         '<button class="icon-btn white" data-x aria-label="رجوع">' + I('back', 20) + '</button>' +
-        '<span class="pill" style="background:#fff;height:42px;padding:0 16px;font-size:14px;box-shadow:0 6px 18px rgba(15,42,68,.15)">' + I('pin', 18, '#0B7F7B') + esc(title || 'حرّك الخريطة وحط الدبوس بالمكان') + '</span></div>' +
+        '<span class="pill" style="background:#fff;height:42px;padding:0 16px;font-size:14px;box-shadow:0 6px 18px rgba(15,42,68,.15)">' + I('pin', 18, '#0A7874') + esc(title || 'حرّك الخريطة وحط الدبوس بالمكان') + '</span></div>' +
         pinHTML() +
-        '<button class="icon-btn white" data-me aria-label="موقعي" style="position:absolute;bottom:110px;left:20px;z-index:500;width:54px;height:54px">' + I('target', 24, '#0B7F7B') + '</button>' +
+        '<button class="icon-btn white" data-me aria-label="موقعي" style="position:absolute;bottom:110px;left:20px;z-index:500;width:54px;height:54px">' + I('target', 24, '#0A7874') + '</button>' +
         '<div style="position:absolute;bottom:0;left:0;right:0;z-index:500;padding:16px 20px calc(24px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(255,255,255,.95) 30%)">' +
         '<button class="btn" data-ok>هنا المكان ' + I('check', 20, '#fff', 2.6) + '</button></div></div>', 'pick temp');
       let map = null;
@@ -75,7 +75,7 @@
   function pinHTML(label) {
     return '<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);z-index:450;display:flex;flex-direction:column;align-items:center;pointer-events:none">' +
       (label ? '<span class="pill navy" style="height:36px;font-size:14px;margin-bottom:6px">' + esc(label) + '</span>' : '') +
-      '<svg viewBox="0 0 56 72" width="50" height="64" aria-hidden="true"><path d="M28 70C28 70 3 42 3 27a25 25 0 0 1 50 0c0 15-25 43-25 43Z" fill="#0B7F7B" stroke="#fff" stroke-width="4"/><circle cx="28" cy="27" r="13" fill="#fff"/><path d="M28 18l9 8v9H19v-9Z" fill="#0F2A44"/></svg></div>';
+      '<svg viewBox="0 0 56 72" width="50" height="64" aria-hidden="true"><path d="M28 70C28 70 3 42 3 27a25 25 0 0 1 50 0c0 15-25 43-25 43Z" fill="#0A7874" stroke="#fff" stroke-width="4"/><circle cx="28" cy="27" r="13" fill="#fff"/><path d="M28 18l9 8v9H19v-9Z" fill="#0F2A44"/></svg></div>';
   }
   A.pinHTML = pinHTML;
 
@@ -83,30 +83,30 @@
   A.route('/login', () => {
     if (S.user) return A.afterLogin();
     let role = S.role === 'admin' ? 'customer' : (S.role || 'customer');
-    const tile = (k, label, ic) => '<button type="button" class="rt" data-r="' + k + '" aria-pressed="' + (role === k) + '">' + I(ic, 30, '#0B7F7B') + label + '</button>';
+    const tile = (k, label, ic) => '<button type="button" class="rt" data-r="' + k + '" aria-pressed="' + (role === k) + '">' + I(ic, 30, '#0A7874') + label + '</button>';
     const el = A.view(
       '<style>.rt{position:relative;height:88px;border:0;border-radius:20px;background:var(--sand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:600}' +
       '.rt[aria-pressed=true]{background:var(--navy);color:#fff}.rt[aria-pressed=true] svg{stroke:#1BB5B0}' +
       '.rt[aria-pressed=true]::after{content:"";position:absolute;top:8px;left:8px;width:20px;height:20px;border-radius:50%;background:#1BB5B0 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27 fill=%27none%27 stroke=%27%230F2A44%27 stroke-width=%273.4%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") center/13px no-repeat}</style>' +
       '<div style="position:relative;height:440px;overflow:hidden;background:#1BB5B0"><div style="position:absolute;top:-30px;left:0;right:0">' + SCENES.river + '</div>' +
       '<div style="position:absolute;top:40px;left:0;right:0;display:flex;flex-direction:column;align-items:center">' +
-      '<div class="row" style="gap:8px"><span class="t" style="font-size:50px">فرات</span>' + LOGO(52) + '</div><span style="font-size:15px;font-weight:600">خير الفرات لبيتك</span></div></div>' +
+      '<div class="row" style="gap:8px"><span class="t" style="font-size:52px">فرات</span>' + LOGO(52) + '</div><span style="font-size:15px;font-weight:600">خير الفرات لبيتك</span></div></div>' +
       '<div style="position:relative;margin-top:-30px;background:#fff;border-radius:32px 32px 0 0;padding:24px 20px 30px">' +
       '<h1 class="t t1">هلا بيك</h1><p class="muted" style="margin:4px 0 14px">اختار انت منو، واكتب رقمك</p>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px" role="group" aria-label="انت منو">' + tile('customer', 'زبون', 'bag') + tile('shop', 'محل', 'shop') + tile('driver', 'سائق', 'moto') + '</div>' +
       (EMAIL ? '<div id="sgx" style="display:none">' +
-          '<label class="field mt" style="height:60px;border-radius:20px">' + I('user', 20, '#0B7F7B') + '<input id="snm" autocomplete="name" placeholder="اسمك" aria-label="اسمك" style="font-size:18px"></label>' +
+          '<label class="field mt" style="height:60px;border-radius:20px">' + I('user', 20, '#0A7874') + '<input id="snm" autocomplete="name" placeholder="اسمك" aria-label="اسمك" style="font-size:18px"></label>' +
           phoneField().replace('id="pn"', 'id="spn"') + '<p class="tiny muted" style="margin:6px 6px 0">رقم موبايلك ضروري — المحل والسائق يتصلون بيك عليه</p></div>' +
-        '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px">' + I('chat', 20, '#0B7F7B') +
+        '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px">' + I('chat', 20, '#0A7874') +
         '<input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@email.com" aria-label="الإيميل" style="font-size:18px;font-weight:600"></label>' +
-        '<label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="epw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye2" class="icon-btn" aria-label="اظهر كلمة المرور" style="width:40px;height:40px;background:none">' + I('info', 18, '#7D8E9E') + '</button></label>' +
+        '<label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0A7874') + '<input id="epw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye2" class="icon-btn" aria-label="اظهر كلمة المرور" style="width:40px;height:40px;background:none">' + I('info', 18, '#7D8E9E') + '</button></label>' +
         '<div class="row between" id="fgw" style="padding:8px 4px 0"><span></span><button type="button" id="fgt" class="link" style="background:none;border:0;font-size:14px">نسيت كلمة المرور؟</button></div>'
       : '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px;padding:0 8px 0 16px"><span style="height:44px;padding:0 12px;border-radius:14px;background:#fff;display:flex;align-items:center;font-weight:600">+964</span>' +
-      '<input id="ph" type="tel" inputmode="numeric" autocomplete="tel" data-ph="964" placeholder="770 000 0000" aria-label="رقم الموبايل" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>') +
-      (NO_OTP ? '<div id="pww" style="display:none"><label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0B7F7B') + '<input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye" class="icon-btn" aria-label="اظهر كلمة المرور" style="background:none;width:40px;height:40px">' + I('info', 18, '#7D8E9E') + '</button></label>' +
+      '<input id="ph" type="tel" inputmode="numeric" autocomplete="tel" data-ph="964" placeholder="770 000 0000" aria-label="رقم الموبايل" style="font-size:20px;font-weight:600;letter-spacing:1px"></label>') +
+      (NO_OTP ? '<div id="pww" style="display:none"><label class="field mt" style="height:60px;border-radius:20px">' + I('lock', 20, '#0A7874') + '<input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" style="font-size:18px"><button type="button" id="eye" class="icon-btn" aria-label="اظهر كلمة المرور" style="background:none;width:40px;height:40px">' + I('info', 18, '#7D8E9E') + '</button></label>' +
         '<button type="button" id="forgot" class="link" style="background:none;border:0;padding:8px 4px 0;font-size:14px">نسيت كلمة المرور؟</button></div>' : '') +
       '<button class="btn mt" id="send" style="height:60px;border-radius:20px"><span id="sendT">' + (EMAIL ? 'ادخل' : NO_OTP ? 'ادخل' : 'أرسل الرمز على الواتساب') + '</span> ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
-      (EMAIL ? '<button type="button" id="swm" class="btn ghost mt" style="height:54px;border-radius:20px">ما عندك حساب؟ <b style="color:#0B7F7B">سجّل هسه</b></button>' : '') +
+      (EMAIL ? '<button type="button" id="swm" class="btn ghost mt" style="height:54px;border-radius:20px">ما عندك حساب؟ <b style="color:#0A7874">سجّل هسه</b></button>' : '') +
       '<p class="tiny muted" style="text-align:center;margin:12px 0 0">من تدخل، يعني موافق على <a href="#/terms">الشروط</a> و<a href="#/privacy">الخصوصية</a></p>' +
       (A.MOCK && EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">نسخة تجربة: «سجّل هسه» بأي إيميل وكلمة مرور، والرمز <b class="num">123456</b><br>والرقم: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق</p>' : '') +
       (A.MOCK && !EMAIL ? '<p class="tiny" style="text-align:center;color:#C2410C;line-height:1.7">' + (window.MockAPI && MockAPI.PREVIEW_PW ? 'نسخة تجربة: 0770 000 0001 إدارة · 0002 زبون · 0003 محل · 0004 سائق<br>كلمة المرور لكلهم: <b class="num">123456</b>' : 'وضع التجربة: اكتب أي رقم وادخل') + '</p>' : '') + '</div>', false);
@@ -122,7 +122,7 @@
         A.$('#sendT', el).textContent = mode === 'new' ? 'سوّي حسابي' : 'ادخل';
         pw.placeholder = mode === 'new' ? 'اختار كلمة مرور (6 أو أكثر)' : 'كلمة المرور';
         pw.autocomplete = mode === 'new' ? 'new-password' : 'current-password';
-        A.$('#swm', el).innerHTML = mode === 'new' ? 'عندك حساب؟ <b style="color:#0B7F7B">ادخل</b>' : 'ما عندك حساب؟ <b style="color:#0B7F7B">سجّل هسه</b>';
+        A.$('#swm', el).innerHTML = mode === 'new' ? 'عندك حساب؟ <b style="color:#0A7874">ادخل</b>' : 'ما عندك حساب؟ <b style="color:#0A7874">سجّل هسه</b>';
         el.querySelector('h1').textContent = mode === 'new' ? 'حساب جديد' : 'هلا بيك';
         el.querySelector('h1 + p').textContent = mode === 'new' ? 'اختار انت منو، واكتب معلوماتك' : 'اختار انت منو، وادخل بإيميلك';
       };
@@ -210,9 +210,9 @@
     const el = A.view('<div class="hdr-navy" style="padding-bottom:30px;text-align:center"><div style="display:flex;justify-content:center;margin-top:10px">' + LOGO(64, '#1BB5B0', '#fff', '#1BB5B0') + '</div>' +
       '<h1 class="t t1" style="margin:12px 0 4px">اختار كلمة مرور</h1><p class="muted" style="margin:0">حتى محد يگدر يدخل بحسابك غيرك</p></div>' +
       '<div class="pad col" style="gap:12px;margin-top:18px">' +
-      '<div class="card flat row" style="gap:10px"><span style="font-size:22px">🔒</span><span class="small">كل مرة تدخل لفرات، تكتب ' + (EMAIL ? 'إيميلك' : 'رقمك') + ' وهاي الكلمة. <b>احفظها زين</b>.</span></div>' +
-      '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أو أكثر)" style="font-size:18px"></label>' +
-      '<label class="field" style="height:58px">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية" style="font-size:18px"></label>' +
+      '<div class="card flat row" style="gap:10px"><span style="display:flex">' + I('lock', 22, '#0A7874') + '</span><span class="small">كل مرة تدخل لفرات، تكتب ' + (EMAIL ? 'إيميلك' : 'رقمك') + ' وهاي الكلمة. <b>احفظها زين</b>.</span></div>' +
+      '<label class="field" style="height:58px">' + I('lock', 20, '#0A7874') + '<input id="p1" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أو أكثر)" style="font-size:18px"></label>' +
+      '<label class="field" style="height:58px">' + I('lock', 20, '#0A7874') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية" style="font-size:18px"></label>' +
       '<label class="row small" style="gap:8px"><input type="checkbox" id="sh"> اظهر الكلمة</label>' +
       '<button class="btn mt" id="sv" style="height:60px">احفظ وادخل</button>' +
       '<button class="btn ghost" id="out">اطلع</button></div>', false);
@@ -229,9 +229,9 @@
   });
 
   // «غيّر كلمة المرور» من الحساب
-  A.passRow = id => EMAIL ? A.passRowPw(id + 'k') + '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('phone', 20, '#0B7F7B') + '</span><span class="grow"><b>رقم موبايلك</b><br><span class="small muted num" dir="ltr" style="display:inline-block">' + esc(S.profile && S.profile.phone ? A.showPhone(S.profile.phone) : 'ما مكتوب') + '</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : NO_OTP ? '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0B7F7B') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : '';
-  A.passRowPw = id => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #F0EBE1;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0B7F7B') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>';
-  const pwSheet = () => A.sheet('<h2 class="t t2">غيّر كلمة المرور</h2><div class="col mt" style="gap:10px"><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="الكلمة الجديدة (6 أو أكثر)"></label><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية"></label><button class="btn" id="sv">احفظ</button></div>', (e2, close) => {
+  A.passRow = id => EMAIL ? A.passRowPw(id + 'k') + '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #ECE6DA;background:none;text-align:right"><span class="ico">' + I('phone', 20, '#0A7874') + '</span><span class="grow"><b>رقم موبايلك</b><br><span class="small muted num" dir="ltr" style="display:inline-block">' + esc(S.profile && S.profile.phone ? A.showPhone(S.profile.phone) : 'ما مكتوب') + '</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : NO_OTP ? '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #ECE6DA;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0A7874') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>' : '';
+  A.passRowPw = id => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-bottom:1px solid #ECE6DA;background:none;text-align:right"><span class="ico">' + I('lock', 20, '#0A7874') + '</span><span class="grow"><b>كلمة المرور</b><br><span class="small muted">غيّرها</span></span>' + I('chev', 18, '#9FB3C4', 2.4) + '</button>';
+  const pwSheet = () => A.sheet('<h2 class="t t2">غيّر كلمة المرور</h2><div class="col mt" style="gap:10px"><label class="field">' + I('lock', 20, '#0A7874') + '<input id="p1" type="password" autocomplete="new-password" placeholder="الكلمة الجديدة (6 أو أكثر)"></label><label class="field">' + I('lock', 20, '#0A7874') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية"></label><button class="btn" id="sv">احفظ</button></div>', (e2, close) => {
     A.$('#sv', e2).onclick = async () => {
       const a = A.$('#p1', e2).value, c = A.$('#p2', e2).value;
       if (a.length < 6) return A.toast('كلمة المرور لازم 6 حروف أو أرقام على الأقل', true);
@@ -250,7 +250,7 @@
       });
       return;
     }
-    b.onclick = () => A.sheet('<h2 class="t t2">غيّر كلمة المرور</h2><div class="col mt" style="gap:10px"><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p1" type="password" autocomplete="new-password" placeholder="الكلمة الجديدة (6 أو أكثر)"></label><label class="field">' + I('lock', 20, '#0B7F7B') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية"></label><button class="btn" id="sv">احفظ</button></div>', (e2, close) => {
+    b.onclick = () => A.sheet('<h2 class="t t2">غيّر كلمة المرور</h2><div class="col mt" style="gap:10px"><label class="field">' + I('lock', 20, '#0A7874') + '<input id="p1" type="password" autocomplete="new-password" placeholder="الكلمة الجديدة (6 أو أكثر)"></label><label class="field">' + I('lock', 20, '#0A7874') + '<input id="p2" type="password" autocomplete="new-password" placeholder="اكتبها مرة ثانية"></label><button class="btn" id="sv">احفظ</button></div>', (e2, close) => {
       A.$('#sv', e2).onclick = async () => {
         const a = A.$('#p1', e2).value, c = A.$('#p2', e2).value;
         if (a.length < 6) return A.toast('كلمة المرور لازم 6 حروف أو أرقام على الأقل', true);
@@ -260,7 +260,7 @@
     });
   };
   // ───────── احذف حسابي ─────────
-  A.deleteRow = id => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-top:1px solid #F0EBE1;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('trash', 20, '#C2410C') + '</span><span class="grow"><b>احذف حسابي</b></span>' + I('chev', 18, '#E8B9A0', 2.4) + '</button>';
+  A.deleteRow = id => '<button class="list-row" id="' + id + '" style="width:100%;border:0;border-top:1px solid #ECE6DA;background:none;text-align:right;color:#C2410C"><span class="ico" style="background:#FDEEE6">' + I('trash', 20, '#C2410C') + '</span><span class="grow"><b>احذف حسابي</b></span>' + I('chev', 18, '#E8B9A0', 2.4) + '</button>';
   A.bindDeleteRow = (root, id) => {
     const b = A.$('#' + id, root); if (!b) return;
     b.onclick = () => A.sheet('<h2 class="t t2" style="color:#C2410C">احذف حسابي</h2>' +
@@ -353,7 +353,7 @@
   // ───────── رقم الموبايل (خانة) ─────────
   function phoneField(v) {
     return '<label class="field mt" dir="ltr" style="height:60px;border-radius:20px;padding:0 8px 0 16px"><span style="height:44px;padding:0 12px;border-radius:14px;background:#fff;display:flex;align-items:center;font-weight:600">+964</span>' +
-      '<input id="pn" type="tel" inputmode="numeric" autocomplete="tel" data-ph="964" placeholder="770 000 0000" aria-label="رقم الموبايل" value="' + esc(v ? A.showPhone(v).slice(1) : '') + '" style="font-size:21px;font-weight:600;letter-spacing:1px"></label>';
+      '<input id="pn" type="tel" inputmode="numeric" autocomplete="tel" data-ph="964" placeholder="770 000 0000" aria-label="رقم الموبايل" value="' + esc(v ? A.showPhone(v).slice(1) : '') + '" style="font-size:20px;font-weight:600;letter-spacing:1px"></label>';
   }
 
   // ───────── رمز الإيميل ─────────
@@ -368,19 +368,19 @@
       : (i === code.length ? '<span class="bx c"><i class="cr"></i></span>' : '<span class="bx"></span>')).join('');
     const key = k => '<button type="button" class="key" data-k="' + k + '">' + k + '</button>';
     const el = A.view(
-      '<style>.bx{height:64px;border-radius:18px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-family:var(--f-title);font-weight:800;font-size:30px}' +
+      '<style>.bx{height:64px;border-radius:18px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-family:var(--f-title);font-weight:800;font-size:28px}' +
       '.bx.f{background:#1BB5B0;color:#0F2A44}.bx.c{box-shadow:inset 0 0 0 3px #1BB5B0;background:rgba(27,181,176,.12)}.bx i{display:block;width:3px;height:28px;border-radius:2px;background:#1BB5B0}' +
       '.key{height:58px;border:0;border-radius:18px;background:var(--sand);font-family:var(--f-title);font-weight:700;font-size:28px}.key:active{background:var(--mint)}</style>' +
       '<div style="min-height:100vh;background:#0F2A44;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column">' +
       '<div class="watermark" style="top:-120px;left:-150px;opacity:.07">' + LOGO(440, '#fff', '#fff', '#fff') + '</div>' +
       '<div style="padding:16px"><button class="icon-btn glass" id="bk" aria-label="رجوع">' + I('back', 20, '#fff', 2.6) + '</button></div>' +
       '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 16px 24px;position:relative">' +
-      '<span style="width:72px;height:72px;border-radius:24px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;font-size:36px">✉️</span>' +
-      '<div style="text-align:center"><h1 class="t" style="font-size:30px">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'أكّد إيميلك' : 'اكتب الرمز') + '</h1><p style="margin:6px 0 0;color:#B9CCDB">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'مرة وحدة بس — بعدها تدخل بكلمة المرور<br>' : '') + 'دزينا رمز على الإيميل<br><b dir="ltr" style="color:#fff;word-break:break-all">' + esc(mail) + '</b></p></div>' +
+      '<span style="width:72px;height:72px;border-radius:24px;background:#1BB5B0;display:flex;align-items:center;justify-content:center">' + I('mail', 38, '#fff') + '</span>' +
+      '<div style="text-align:center"><h1 class="t" style="font-size:28px">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'أكّد إيميلك' : 'اكتب الرمز') + '</h1><p style="margin:6px 0 0;color:#B9CCDB">' + (sessionStorage.getItem('fourat.mailKind') === 'signup' ? 'مرة وحدة بس — بعدها تدخل بكلمة المرور<br>' : '') + 'دزينا رمز على الإيميل<br><b dir="ltr" style="color:#fff;word-break:break-all">' + esc(mail) + '</b></p></div>' +
       '<div style="position:relative;margin-top:8px"><div id="bx" dir="ltr" style="display:grid;grid-template-columns:repeat(' + OTP_LEN + ',' + W + 'px);gap:8px">' + boxes() + '</div>' +
       // خانة حقيقية شفافة فوك المربعات: حتى يگدر يدوس مطوّل ويلصق، والكيبورد يقترح الرمز
       '<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="' + OTP_LEN + '" aria-label="الرمز" style="position:absolute;inset:0;width:100%;height:100%;opacity:.01;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;text-align:center"></div>' +
-      '<button type="button" id="pst" class="pill" style="height:40px;border:0;background:rgba(27,181,176,.18);color:#1BB5B0;font-weight:700;font-size:15px">📋 الصق الرمز</button>' +
+      '<button type="button" id="pst" class="pill" style="height:40px;border:0;background:rgba(27,181,176,.18);color:#1BB5B0;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px">' + I('paste', 18, '#1BB5B0') + ' الصق الرمز</button>' +
       '<p class="small" style="margin:2px 0 0;color:#B9CCDB;text-align:center">ما لگيته؟ شوف «الرسائل غير المرغوب فيها» (Spam)</p>' +
       '<p id="rs" style="margin:0;color:#B9CCDB;font-size:14px"></p></div>' +
       '<div style="background:#fff;border-radius:32px 32px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom,0px));color:#0F2A44">' +
@@ -448,7 +448,7 @@
     const el = A.view('<div class="hdr-navy" style="padding-bottom:30px;text-align:center"><div style="display:flex;justify-content:center;margin-top:10px">' + LOGO(64, '#1BB5B0', '#fff', '#1BB5B0') + '</div>' +
       '<h1 class="t t1" style="margin:12px 0 4px">خطوة أخيرة</h1><p class="muted" style="margin:0">اكتب رقم موبايلك، حتى المحل والسائق يگدرون يتصلون بيك</p></div>' +
       '<div class="pad col" style="gap:4px;margin-top:14px">' +
-      (S.profile && S.profile.name ? '' : '<label class="field" style="height:58px">' + I('user', 20, '#0B7F7B') + '<input id="nm" placeholder="اسمك" autocomplete="name" style="font-size:18px"></label>') +
+      (S.profile && S.profile.name ? '' : '<label class="field" style="height:58px">' + I('user', 20, '#0A7874') + '<input id="nm" placeholder="اسمك" autocomplete="name" style="font-size:18px"></label>') +
       phoneField() +
       '<p class="tiny muted" style="margin:8px 4px 0">رقمك ما يطلع لأحد غير المحل والسائق اللي يوصّلون طلبك.</p>' +
       '<button class="btn mt" id="sv" style="height:60px">يلا ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
@@ -469,13 +469,13 @@
     const el = A.view(
       '<div style="position:relative;height:100vh;overflow:hidden">' +
       '<div class="map" id="smap" style="position:absolute;inset:0"></div>' +
-      '<span class="pill" style="position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:500;background:#fff;height:42px;padding:0 16px;font-size:14px;box-shadow:0 6px 18px rgba(15,42,68,.15)">' + I('pin', 18, '#0B7F7B') + 'حرّك الخريطة، وحط الدبوس على بيتك</span>' +
+      '<span class="pill" style="position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:500;background:#fff;height:42px;padding:0 16px;font-size:14px;box-shadow:0 6px 18px rgba(15,42,68,.15)">' + I('pin', 18, '#0A7874') + 'حرّك الخريطة، وحط الدبوس على بيتك</span>' +
       '<div style="position:absolute;left:0;right:0;top:0;height:calc(100% - 330px)">' + pinHTML('بيتك هنا؟') + '</div>' +
-      '<button class="icon-btn white" id="me" aria-label="موقعي" style="position:absolute;bottom:350px;left:20px;z-index:500;width:54px;height:54px">' + I('target', 24, '#0B7F7B') + '</button>' +
+      '<button class="icon-btn white" id="me" aria-label="موقعي" style="position:absolute;bottom:350px;left:20px;z-index:500;width:54px;height:54px">' + I('target', 24, '#0A7874') + '</button>' +
       '<div style="position:absolute;bottom:0;left:0;right:0;z-index:600;background:#fff;border-radius:32px 32px 0 0;box-shadow:0 -8px 30px rgba(15,42,68,.12);padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px))">' +
       '<h1 class="t t1">هلا بيك بفرات</h1><p class="muted" style="margin:4px 0 0">اكتب اسمك، وعلامة قريبة على بيتك</p>' +
-      '<div class="col mt"><label class="field">' + I('user', 20, '#0B7F7B') + '<input id="nm" placeholder="اسمك" autocomplete="name" value="' + esc(S.profile && S.profile.name || '') + '"></label>' +
-      '<label class="field">' + I('flag', 20, '#0B7F7B') + '<input id="lm" placeholder="علامة قريبة: يم المدرسة، باب أخضر"></label>' +
+      '<div class="col mt"><label class="field">' + I('user', 20, '#0A7874') + '<input id="nm" placeholder="اسمك" autocomplete="name" value="' + esc(S.profile && S.profile.name || '') + '"></label>' +
+      '<label class="field">' + I('flag', 20, '#0A7874') + '<input id="lm" placeholder="علامة قريبة: يم المدرسة، باب أخضر"></label>' +
       '<button class="btn" id="ok">هنا بيتي، يلا نبدي ' + I('fwd', 20, '#fff', 2.6) + '</button></div></div></div>', false);
     let map = null;
     try {
@@ -508,18 +508,18 @@
     const d = { type: 'restaurant', logo_url: null, lat: null, lng: null };
     const chip = (k, label, ic) => '<button type="button" class="tch" data-t="' + k + '" aria-pressed="' + (d.type === k) + '">' + I(ic, 20) + label + '</button>';
     const el = A.view(
-      '<style>.tch{height:56px;border:0;border-radius:16px;background:var(--sand);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600}.tch svg{stroke:#0B7F7B}.tch[aria-pressed=true]{background:var(--navy);color:#fff}.tch[aria-pressed=true] svg{stroke:#1BB5B0}</style>' +
+      '<style>.tch{height:56px;border:0;border-radius:16px;background:var(--sand);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600}.tch svg{stroke:#0A7874}.tch[aria-pressed=true]{background:var(--navy);color:#fff}.tch[aria-pressed=true] svg{stroke:#1BB5B0}</style>' +
       '<div style="position:relative;height:260px;overflow:hidden">' + SCENES.shop +
       '<span style="position:absolute;top:66px;left:50%;transform:translateX(-50%);width:200px;height:28px;display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;font-family:var(--f-title);font-weight:800;font-size:20px">محلك' + LOGO(20, '#1BB5B0', '#fff', '#1BB5B0') + '</span>' +
       '<div style="position:absolute;top:112px;left:16px;width:82px;height:82px;border-radius:50%;background:#0F2A44;border:3px solid #F6EEDF;transform:rotate(-10deg);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 6px 16px rgba(15,42,68,.25)"><span style="font-size:11px;font-weight:600;color:#fff">عمولة</span><span class="t" style="font-size:28px;color:#1BB5B0">' + Math.round((Number(S.settings.commission_rate) || 0.05) * 100) + '%</span><span style="font-size:12px;font-weight:600;color:#fff">بس</span></div>' +
       '<button class="icon-btn" id="bk" aria-label="رجوع" style="position:absolute;top:16px;right:16px;background:rgba(15,42,68,.12)">' + I('back', 20, '#0F2A44', 2.6) + '</button></div>' +
       '<div style="position:relative;margin-top:-24px;background:#fff;border-radius:32px 32px 0 0;padding:24px 20px 30px;box-shadow:0 -8px 30px rgba(15,42,68,.12)">' +
       '<h1 class="t t1">سجّل محلك بفرات</h1>' +
-      '<div class="row mt"><button type="button" id="logo" class="photo" style="width:78px;height:78px;border-radius:22px;border:2px dashed #0B7F7B;flex:none;flex-direction:column;font-size:11px;font-weight:600">' + I('cam', 24, '#0B7F7B') + 'الشعار</button>' +
-      '<label class="field grow">' + I('shop', 20, '#0B7F7B') + '<input id="nm" placeholder="اسم المحل"></label></div>' +
+      '<div class="row mt"><button type="button" id="logo" class="photo" style="width:78px;height:78px;border-radius:22px;border:2px dashed #0A7874;flex:none;flex-direction:column;font-size:11px;font-weight:600">' + I('cam', 24, '#0A7874') + 'الشعار</button>' +
+      '<label class="field grow">' + I('shop', 20, '#0A7874') + '<input id="nm" placeholder="اسم المحل"></label></div>' +
       '<p class="lbl mt">شنو محلك؟</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + chip('restaurant', 'مطعم', 'fork') + chip('market', 'ماركت', 'basket') + chip('cosmetics', 'كوزمتك', 'lip') + chip('other', 'محل ثاني', 'shop') + '</div>' +
-      '<div class="col mt"><label class="field">' + I('user', 20, '#0B7F7B') + '<input id="ow" placeholder="اسم صاحب المحل" value="' + esc(S.profile && S.profile.name || '') + '"></label>' +
-      '<button type="button" id="loc" class="field" style="border:0;background:var(--mint);height:60px;text-align:right"><span class="ico" style="background:#0B7F7B;width:38px;height:38px">' + I('pin', 20, '#fff') + '</span><span class="grow" id="locT" style="font-weight:600">حدّد مكانه على الخريطة</span>' + I('chev', 20, '#0B7F7B', 2.4) + '</button></div>' +
+      '<div class="col mt"><label class="field">' + I('user', 20, '#0A7874') + '<input id="ow" placeholder="اسم صاحب المحل" value="' + esc(S.profile && S.profile.name || '') + '"></label>' +
+      '<button type="button" id="loc" class="field" style="border:0;background:var(--mint);height:60px;text-align:right"><span class="ico" style="background:#0A7874;width:38px;height:38px">' + I('pin', 20, '#fff') + '</span><span class="grow" id="locT" style="font-weight:600">حدّد مكانه على الخريطة</span>' + I('chev', 20, '#0A7874', 2.4) + '</button></div>' +
       '<button class="btn mt2" id="ok">أرسل للمراجعة ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
       '<button class="link" id="out" style="display:block;margin:14px auto 0">اطلع من الحساب</button></div>', false);
     A.$$('.tch', el).forEach(b => b.onclick = () => { d.type = b.dataset.t; A.$$('.tch', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))) });
@@ -547,9 +547,9 @@
   A.route('/join-driver', async () => {
     const d = { vehicle: 'motorbike', photo_url: null, id_card_url: null, residence_url: null, vehicle_url: null };
     const vcard = (k, label, ic) => '<button type="button" class="vc" data-v="' + k + '" aria-pressed="' + (d.vehicle === k) + '"><span>' + I(ic, 28) + '</span>' + label + '</button>';
-    const doc = (k, label) => '<button type="button" class="dc" data-d="' + k + '">' + I('cam', 26, '#0B7F7B') + '<span>' + label + '</span></button>';
+    const doc = (k, label) => '<button type="button" class="dc" data-d="' + k + '">' + I('cam', 26, '#0A7874') + '<span>' + label + '</span></button>';
     const el = A.view(
-      '<style>.vc{position:relative;height:96px;border:0;border-radius:20px;background:var(--sand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600}.vc span{width:48px;height:48px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center}.vc svg{stroke:#0B7F7B}' +
+      '<style>.vc{position:relative;height:96px;border:0;border-radius:20px;background:var(--sand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600}.vc span{width:48px;height:48px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center}.vc svg{stroke:#0A7874}' +
       '.vc[aria-pressed=true]{background:var(--navy);color:#fff}.vc[aria-pressed=true] span{background:#1BB5B0}.vc[aria-pressed=true] svg{stroke:#0F2A44}' +
       '.dc{height:96px;border-radius:18px;border:2px dashed #9FB3C4;background:var(--sand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600;background-size:cover;background-position:center}.dc.ok{border:0;background-color:var(--navy);color:#fff}.dc.ok svg{stroke:#1BB5B0}</style>' +
       '<div style="position:relative;height:260px;overflow:hidden">' + SCENES.driver +
@@ -557,11 +557,11 @@
       '<button class="icon-btn" id="bk" aria-label="رجوع" style="position:absolute;top:16px;right:16px;background:rgba(15,42,68,.12)">' + I('back', 20, '#0F2A44', 2.6) + '</button></div>' +
       '<div style="position:relative;margin-top:-24px;background:#fff;border-radius:32px 32px 0 0;padding:24px 20px 30px;box-shadow:0 -8px 30px rgba(15,42,68,.12)">' +
       '<h1 class="t t1">صير سائق بفرات</h1>' +
-      '<div class="row mt"><button type="button" id="ph" class="photo" style="width:78px;height:78px;border-radius:50%;border:2px dashed #0B7F7B;flex:none;flex-direction:column;font-size:11px;font-weight:600">' + I('cam', 24, '#0B7F7B') + 'صورتك</button>' +
-      '<label class="field grow">' + I('user', 20, '#0B7F7B') + '<input id="nm" placeholder="اسمك الثلاثي" value="' + esc(S.profile && S.profile.name || '') + '"></label></div>' +
+      '<div class="row mt"><button type="button" id="ph" class="photo" style="width:78px;height:78px;border-radius:50%;border:2px dashed #0A7874;flex:none;flex-direction:column;font-size:11px;font-weight:600">' + I('cam', 24, '#0A7874') + 'صورتك</button>' +
+      '<label class="field grow">' + I('user', 20, '#0A7874') + '<input id="nm" placeholder="اسمك الثلاثي" value="' + esc(S.profile && S.profile.name || '') + '"></label></div>' +
       '<p class="lbl mt">شنو تسوق؟</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + vcard('motorbike', 'ماطور', 'moto') + vcard('car', 'سيارة', 'car') + '</div>' +
       '<p class="lbl mt">صوّر أوراقك</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + doc('id_card_url', 'الهوية') + doc('residence_url', 'بطاقة السكن') + doc('vehicle_url', '<span id="vlab">صورة الماطور</span>') + '</div>' +
-      '<div class="row mt" style="padding:12px 14px;border-radius:16px;background:var(--sand2);font-size:14px"><span class="ico" style="background:var(--sand3);width:34px;height:34px">' + I('info', 20, '#0B7F7B') + '</span>بعد ما نوافق، تدفع التأمينات وتتفعّل</div>' +
+      '<div class="row mt" style="padding:12px 14px;border-radius:16px;background:var(--sand2);font-size:14px"><span class="ico" style="background:var(--sand3);width:34px;height:34px">' + I('info', 20, '#0A7874') + '</span>بعد ما نوافق، تدفع التأمينات وتتفعّل</div>' +
       '<button class="btn mt2" id="ok">أرسل للمراجعة ' + I('fwd', 20, '#fff', 2.6) + '</button>' +
       '<button class="link" id="out" style="display:block;margin:14px auto 0">اطلع من الحساب</button></div>', false);
     A.$$('.vc', el).forEach(b => b.onclick = () => { d.vehicle = b.dataset.v; A.$$('.vc', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); A.$('#vlab', el).textContent = d.vehicle === 'car' ? 'صورة السيارة' : 'صورة الماطور' });
@@ -592,10 +592,10 @@
     if (rec.status === 'active') return A.go(isShop ? A.shopFirst() : '/d/home', true);
     const rejected = rec.status === 'rejected' || rec.status === 'suspended';
     const st = (state, title, sub, last) => {
-      const dot = state === 'done' ? '<span style="flex:none;width:32px;height:32px;border-radius:50%;background:#0B7F7B;display:flex;align-items:center;justify-content:center">' + I('check', 18, '#fff', 3) + '</span>'
+      const dot = state === 'done' ? '<span style="flex:none;width:32px;height:32px;border-radius:50%;background:#0A7874;display:flex;align-items:center;justify-content:center">' + I('check', 18, '#fff', 3) + '</span>'
         : state === 'now' ? '<span class="pulse" style="flex:none;width:32px;height:32px;border-radius:50%;background:#1BB5B0;display:flex;align-items:center;justify-content:center"><span style="width:12px;height:12px;border-radius:50%;background:#0F2A44"></span></span>'
           : '<span style="flex:none;width:32px;height:32px;border-radius:50%;border:3px solid #E4DCCB;background:#fff"></span>';
-      return '<div style="position:relative;display:flex;align-items:center;gap:12px;min-height:34px">' + (last ? '' : '<span style="position:absolute;top:34px;right:15px;width:2px;height:18px;background:' + (state === 'done' ? '#0B7F7B' : '#E4DCCB') + '"></span>') + dot +
+      return '<div style="position:relative;display:flex;align-items:center;gap:12px;min-height:34px">' + (last ? '' : '<span style="position:absolute;top:34px;right:15px;width:2px;height:18px;background:' + (state === 'done' ? '#0A7874' : '#E4DCCB') + '"></span>') + dot +
         '<span style="font-size:16px;font-weight:600;' + (state === 'later' ? 'color:#7D8E9E' : '') + '">' + title + '</span><span class="small muted" style="margin-right:auto">' + (sub || '') + '</span></div>';
     };
     const el = A.view(
@@ -607,7 +607,7 @@
         : '<h1 class="t t1">وصلنا طلبك</h1><p class="muted" style="margin:4px 0 0">نتصل بيك على <b class="num" style="color:#0F2A44">' + esc(A.showPhone(S.profile && S.profile.phone)) + '</b></p>' +
         '<div style="margin-top:20px;padding:16px;border-radius:20px;background:var(--sand2);display:flex;flex-direction:column;gap:18px">' +
         st('done', 'سجّلت', A.dayLabel(rec.created_at) + ' ' + A.hm(rec.created_at)) + st('now', 'نراجع أوراقك', 'هسه') + st('later', 'نتصل بيك') + st('later', 'تتفعّل وتبدي', '', true) + '</div>') +
-      '<button class="btn line mt2" id="re">' + I('refresh', 20, '#0B7F7B') + 'شوف إذا انقبلت</button>' +
+      '<button class="btn line mt2" id="re">' + I('refresh', 20, '#0A7874') + 'شوف إذا انقبلت</button>' +
       '<button class="link" id="out" style="display:block;margin:14px auto 0">اطلع من الحساب</button></div>', false);
     A.$('#re', el).onclick = () => A.render();
     A.$('#out', el).onclick = () => A.logout();
@@ -617,7 +617,7 @@
   const sec = (t, items) => '<h2 class="t t3" style="margin:22px 0 6px">' + t + '</h2>' + (Array.isArray(items) ? '<ul style="margin:0;padding-inline-start:20px">' + items.map(x => '<li style="margin:4px 0">' + x + '</li>').join('') + '</ul>' : '<p style="margin:0">' + items + '</p>');
   const legal = (title, intro, body) => () => {
     const el = A.view('<div class="hdr-navy" style="padding-bottom:26px"><div class="row" style="gap:12px;position:relative"><button class="icon-btn glass" id="bk" aria-label="رجوع">' + I('back', 20, '#fff', 2.6) + '</button><span><span class="small muted">فرات</span><h1 class="t t1" style="margin:0">' + title + '</h1></span></div></div>' +
-      '<div class="pad" style="font-size:15px;line-height:1.9;color:#2E4257;padding-bottom:40px"><p class="small muted" style="margin:14px 0 0">آخر تحديث: 23 كانون الأول 2026</p><p style="margin:10px 0 0">' + intro + '</p>' + body +
+      '<div class="pad" style="font-size:15px;line-height:1.9;color:#2B4257;padding-bottom:40px"><p class="small muted" style="margin:14px 0 0">آخر تحديث: 23 كانون الأول 2026</p><p style="margin:10px 0 0">' + intro + '</p>' + body +
       '<div class="card flat mt2"><b>تحتاج شي؟</b><p class="small" style="margin:4px 0 0">احجي ويّانا من داخل التطبيق («احجي ويّانا» بحسابي)، أو راسلنا على <span dir="ltr">fouratsupport@gmail.com</span></p></div></div>', false);
     A.$('#bk', el).onclick = () => history.length > 1 ? history.back() : A.go('/login');
   };
