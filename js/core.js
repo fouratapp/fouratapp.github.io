@@ -536,6 +536,7 @@
   }
   let cleanup = [];
   function onLeave(fn) { cleanup.push(fn) }
+  let lastPath = null, renderNo = 0;
   async function render() {
     cleanup.forEach(f => { try { f() } catch (e) { } }); cleanup = [];
     // الشاشات المؤقتة (خريطة، اختيار مكان، أوراق تحت) تنسد ويا التنقل — الرنّة تبقى
@@ -546,8 +547,12 @@
       if (!m) continue;
       if (!r.opt.public && !S.user) return go('/login', true);
       const p = {}; r.keys.forEach((k, i) => p[k] = decodeURIComponent(m[i + 1]));
-      window.scrollTo(0, 0);
+      // نفس الصفحة تنرسم من جديد (مفتاح انطفى، شي انحفظ): تبقى بمكانها، ما ترجع للفوك
+      const same = path === lastPath, y = window.scrollY, no = ++renderNo;
+      lastPath = path;
+      if (!same) window.scrollTo(0, 0);
       try { await r.fn(p) } catch (e) { fail(e) }
+      if (same && y > 0 && no === renderNo) { window.scrollTo(0, y); requestAnimationFrame(() => { if (no === renderNo) window.scrollTo(0, y) }) }
       return;
     }
     go(home(), true);
@@ -555,7 +560,7 @@
   function view(html, navKey) {
     const app = $('#app');
     app.innerHTML = '<div class="page' + (navKey === false ? ' nonav' : '') + '">' + html + '</div>' + (navKey === false ? '' : nav(navKey));
-    $$('.nav [data-go]', app).forEach(b => b.onclick = () => go(b.dataset.go));
+    $$('.nav [data-go]', app).forEach(b => b.onclick = () => { if (location.hash === '#' + b.dataset.go && window.scrollY > 0) { window.scrollTo({ top: 0, behavior: 'smooth' }); return } go(b.dataset.go) });
     return app.firstChild;
   }
   const NAVS = {
