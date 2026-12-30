@@ -20,7 +20,7 @@
   // ═════════ الرئيسية: مربعين كبار ═════════
   A.errandTiles = el => {
     if (!el || (S.settings && S.settings.errands_open === false)) return;
-    el.innerHTML = '<p class="lbl" style="margin-top:14px">شنو تحتاج اليوم؟</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+    el.innerHTML = '<p class="lbl" style="margin-top:14px">شنو نجيبلك اليوم؟</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
       '<a href="#/errand/new/buy" style="position:relative;overflow:hidden;height:116px;border-radius:24px;background:#1BB5B0;color:#0F2A44;text-decoration:none;padding:14px;display:flex;flex-direction:column;justify-content:flex-end">' +
       '<span style="position:absolute;top:12px;left:12px;width:46px;height:46px;border-radius:16px;background:rgba(15,42,68,.12);display:flex;align-items:center;justify-content:center">' + I('bag', 26, '#0F2A44') + '</span>' +
       '<b class="t" style="font-size:18px">اطلب أي شي</b><span class="tiny" style="font-weight:600">نشتريلك من أي محل</span></a>' +
@@ -149,7 +149,7 @@
       A.$('#bk', root).onclick = () => A.go('/orders');
       A.push.bind(root, 'pe', 'customer'); fillPhotos(root); bindPhotoView(root);
       const cn = A.$('#cn', root); if (cn) cn.onclick = async () => { if (!(await A.ask('تلغي الطلب؟', 'ما راح تدفع شي', 'إي، ألغيه', true))) return; try { e = await A.api.errandCancel(e.id); draw() } catch (x) { A.fail(x) } };
-      A.$$('[data-r]', root).forEach(b => b.onclick = async () => { try { await A.api.errandRate(e.id, +b.dataset.r); e.rating = +b.dataset.r; A.toast('شكراً على تقييمك'); draw() } catch (x) { A.fail(x) } });
+      A.$$('[data-r]', root).forEach(b => b.onclick = async () => { try { await A.api.errandRate(e.id, +b.dataset.r); e.rating = +b.dataset.r; A.toast('وصلنا تقييمك، تسلم'); draw() } catch (x) { A.fail(x) } });
     };
     await draw();
     const t = setInterval(async () => { if (!LIVE.includes(e.status)) return; try { const n = await A.api.errandById(e.id); if (n && (n.status !== e.status || JSON.stringify(n.items) !== JSON.stringify(e.items) || n.bill !== e.bill)) { if (n.driver_id !== e.driver_id) ct = null; e = n; draw() } } catch (x) { } }, 8000);

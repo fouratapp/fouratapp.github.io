@@ -227,7 +227,7 @@
         A.$('#sv', el).onclick = async () => {
           const f1 = A.$('#f1', el).value, f2 = A.$('#f2', el).value;
           if (!!f1 !== !!f2) return A.toast('اكتب بداية ونهاية الدوام، أو خليهم فاضيين', true);
-          if (!d.is_manager && !d.can_orders && !d.can_menu && !d.can_money) return A.toast('اختار شي واحد على الأقل', true);
+          if (!d.is_manager && !d.can_orders && !d.can_menu && !d.can_money) return A.toast('أشّر على وحدة أقل شي', true);
           try { await A.api.staffSet(S.shop.id, m ? m.phone : A.$('#ph', el).value, { is_manager: d.is_manager, can_orders: d.can_orders, can_menu: d.can_menu, can_price: d.can_price, can_money: d.can_money, cats: d.can_menu && !d.is_manager ? d.cats : [], ord_from: f1, ord_to: f2, active: d.active }); close(); A.toast('انحفظ ✓'); onDone && onDone() } catch (e) { A.fail(e) }
         };
         const rm = A.$('#rm', el); if (rm) rm.onclick = async () => { close(); if (!(await A.ask('تشيل ' + (m.name || '') + '؟', 'ما يگدر يدخل للمحل بعد', 'شيله', true))) return; try { await A.api.staffRemove(S.shop.id, m.id); onDone && onDone() } catch (e) { A.fail(e) } };
@@ -267,11 +267,11 @@
           (canStart ? '<button class="btn mt" data-st="' + x.id + '">' + I('scooter', 20, '#fff') + 'بدء الشفت</button>' : live ? '<button class="btn ghost mt" data-en="' + x.id + '" style="background:#fff">خلّصت الشفت</button>' : !x.started_at && !x.ended_at && st > now ? '<button class="btn ghost sm mt" data-cx="' + x.id + '">' + (st - now < 864e5 ? 'طارئ؟ ألغيه' : 'ألغِ الحجز') + '</button>' : '') + '</div>';
       };
       const root = A.$('#app .page');
-      root.innerHTML = A.drvHeader('شفتاتي', '<p class="small muted" style="position:relative;margin:8px 0 0">اللي بشفته توصله الطلبات أول</p>') + '<div class="pad">' +
+      root.innerHTML = A.drvHeader('شفتاتي', '<p class="small muted" style="position:relative;margin:8px 0 0">اللي بدوامه يسبق الكل بالطلبات</p>') + '<div class="pad">' +
         (pts ? '<div class="card mt row" style="gap:12px;' + (pts.points < 70 ? 'background:#FDEEE6;box-shadow:none' : '') + '"><span class="t num" style="font-size:32px;color:' + (pts.points < 70 ? '#C2410C' : '#0A7874') + '">' + pts.points + '</span><span class="grow"><b>نقاطك هذا الشهر</b><br><span class="tiny muted">تبدي 100 · ' + (pts.late + pts.early + pts.noshow ? 'تأخير <span class="num">' + pts.late + '</span> · طلعة قبل الوقت <span class="num">' + pts.early + '</span> · غياب <span class="num">' + pts.noshow + '</span>' : 'ما انخصم منك شي') + '</span></span></div>' : '') +
         (mine.length ? '<h2 class="t t3 mt2">حجوزاتي</h2><div class="col mt" style="gap:10px">' + mine.map(myCard).join('') + '</div>' : '') +
         '<div class="row mt2" style="gap:8px"><button class="chip' + (wkOff === 0 ? ' on' : '') + '" data-w="0">هالأسبوع</button><button class="chip' + (wkOff === 1 ? ' on' : '') + '" data-w="1">الأسبوع الجاي</button></div>' +
-        (!canWeek ? '<div class="card mt" style="background:#FBF3D9;box-shadow:none"><b>حجز الأسبوع الجاي ينفتح إلك ' + LV_OPEN[lv] + '</b><br><span class="small">' + (A.LEVELS[lv] || A.LEVELS.bronze).e + ' اللي مستواه أعلى يحجز قبل، ويرن موبايلك لما يجي دورك</span></div>' :
+        (!canWeek ? '<div class="card mt" style="background:#FBF3D9;box-shadow:none"><b>حجوزات الأسبوع الجاي تنفتح إلك ' + LV_OPEN[lv] + '</b><br><span class="small">' + (A.LEVELS[lv] || A.LEVELS.bronze).e + ' اللي مستواه أعلى يحجز قبل، ويرن موبايلك لما يجي دورك</span></div>' :
           '<div class="scroll-x" style="padding:12px 0 0">' + days.map(d => '<button class="chip' + (d === sel ? ' on' : '') + '" data-d="' + d + '">' + dayLbl(d, today) + (myDay.has(d) ? ' ✓' : '') + '</button>').join('') + '</div>' +
           '<div class="col mt" style="gap:10px">' + (slotsOf(sel).length ? slotsOf(sel).map(s => {
             const n = taken(s.id, sel), full = n >= s.capacity, my = (b.bookings || []).some(x => x.slot_id === s.id && x.day === sel && x.mine), stTime = new Date(sel + 'T' + s.starts.slice(0, 5) + ':00+03:00').getTime();
@@ -279,7 +279,7 @@
             return '<div class="card row" style="gap:12px;' + (my ? 'box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)' : full || past ? 'opacity:.55' : '') + '"><span class="grow"><b style="font-size:18px">' + t12(s.starts) + ' – ' + t12(s.ends) + '</b><br><span class="tiny muted">' + (my ? 'محجوزلك ✓' : full ? 'ممتلئ' : 'باقي <span class="num">' + (s.capacity - n) + '</span> من <span class="num">' + s.capacity + '</span>') + '</span></span>' +
               (my || full || past ? '' : myDay.has(sel) ? '<span class="tiny muted">عندك شفت باليوم</span>' : '<button class="btn sm" data-bk="' + s.id + '">احجز</button>') + '</div>';
           }).join('') : '<p class="small muted">ماكو شفتات بهذا اليوم</p>') + '</div>') +
-        '<div class="card flat mt2"><b>القواعد</b><p class="small" style="margin:6px 0 0;line-height:1.9">• تبدي الشفت من «بدء الشفت» وانت داخل عانة<br>• التأخير أكثر من 20 دقيقة: ناقص <span class="num">5</span><br>• الطلوع قبل النهاية: ناقص <span class="num">5</span><br>• الغياب بلا إلغاء: ناقص <span class="num">15</span><br>• تلغي قبل يوم عادي، وقبل ساعة بس بسبب (طارئ أو مرض)<br>• حجز الأسبوع الجاي: ' + A.LEVELS.gold.e + ' الخميس 6 المغرب · ' + A.LEVELS.silver.e + ' الجمعة 10 الصبح · ' + A.LEVELS.bronze.e + ' الجمعة 4 العصر</p></div></div>';
+        '<div class="card flat mt2"><b>القواعد</b><p class="small" style="margin:6px 0 0;line-height:1.9">• تبدي الشفت من «بدء الشفت» وانت داخل عانة<br>• تتأخر أكثر من 20 دقيقة: تنقص <span class="num">5</span><br>• تطلع قبل ما يخلص: تنقص <span class="num">5</span><br>• الغياب بلا إلغاء: ناقص <span class="num">15</span><br>• تلغي قبل يوم عادي، وقبل ساعة بس بسبب (طارئ أو مرض)<br>• حجوزات الأسبوع الجاي: ' + A.LEVELS.gold.e + ' الخميس 6 المغرب · ' + A.LEVELS.silver.e + ' الجمعة 10 الصبح · ' + A.LEVELS.bronze.e + ' الجمعة 4 العصر</p></div></div>';
       A.drvBindOn(root);
       A.$$('[data-w]', root).forEach(x => x.onclick = () => { wkOff = +x.dataset.w; sel = null; draw().catch(A.fail) });
       A.$$('[data-d]', root).forEach(x => x.onclick = () => { sel = x.dataset.d; draw().catch(A.fail) });
@@ -321,7 +321,7 @@
       if (!sel || !days.includes(sel)) sel = days.includes(today) ? today : days[0];
       const slotsOf = ymd => (b.slots || []).filter(s => s.dow === dowOf(ymd));
       const root = A.$('#app .page');
-      root.innerHTML = A.admHead('الشفتات', '<p class="small muted" style="position:relative;margin:8px 0 0">السائق يحجز شفته، واللي بشفته توصله الطلبات أول</p>') +
+      root.innerHTML = A.admHead('الشفتات', '<p class="small muted" style="position:relative;margin:8px 0 0">السائق يحجز شفته، واللي بدوامه يسبق الكل بالطلبات</p>') +
         '<div class="scroll-x" style="margin-top:14px"><a class="chip" href="#/a/drivers">' + I('back', 14) + ' السواق</a><button class="chip' + (wkOff === 0 ? ' on' : '') + '" data-w="0">هالأسبوع</button><button class="chip' + (wkOff === 1 ? ' on' : '') + '" data-w="1">الأسبوع الجاي</button></div>' +
         '<div class="scroll-x" style="padding-top:10px">' + days.map(d => { const n = (b.bookings || []).filter(x => x.day === d).length; return '<button class="chip' + (d === sel ? ' on' : '') + '" data-d="' + d + '">' + dayLbl(d, today) + ' <span class="num">' + n + '</span></button>' }).join('') + '</div>' +
         '<div class="pad"><div class="col mt" style="gap:10px">' + (slotsOf(sel).length ? slotsOf(sel).map(s => {
@@ -331,7 +331,7 @@
         }).join('') : '<p class="small muted">ماكو شفتات بهذا اليوم</p>') + '</div>' +
         '<button class="btn mt" id="ns">' + I('plus', 18, '#fff', 2.6) + 'شفت جديد</button>' +
         '<div class="card flat mt"><b>كل الشفتات بالأسبوع</b><div class="col mt" style="gap:6px">' + ((b.slots || []).length ? DAYS.map((dn, i) => { const l = (b.slots || []).filter(s => s.dow === i); return l.length ? '<div class="row" style="gap:8px;align-items:flex-start"><b class="small" style="width:70px;flex:none">' + dn + '</b><span class="row grow" style="gap:6px;flex-wrap:wrap">' + l.map(s => '<span class="pill sand">' + t12(s.starts) + '–' + t12(s.ends) + ' · <span class="num">' + s.capacity + '</span></span>').join('') + '</span></div>' : '' }).join('') : '<p class="small muted">بعد ما سويت شفتات — اضغط «شفت جديد»</p>') + '</div></div>' +
-        '<p class="tiny muted mt">حجز الأسبوع الجاي: ' + A.LEVELS.gold.e + ' الخميس 6 المغرب · ' + A.LEVELS.silver.e + ' الجمعة 10 الصبح · ' + A.LEVELS.bronze.e + ' الجمعة 4 العصر</p></div>';
+        '<p class="tiny muted mt">حجوزات الأسبوع الجاي: ' + A.LEVELS.gold.e + ' الخميس 6 المغرب · ' + A.LEVELS.silver.e + ' الجمعة 10 الصبح · ' + A.LEVELS.bronze.e + ' الجمعة 4 العصر</p></div>';
       A.$$('[data-w]', root).forEach(x => x.onclick = () => { wkOff = +x.dataset.w; sel = null; draw().catch(A.fail) });
       A.$$('[data-d]', root).forEach(x => x.onclick = () => { sel = x.dataset.d; draw().catch(A.fail) });
       A.$('#ns', root).onclick = () => slotSheet(null, dowOf(sel), () => draw().catch(() => { }));

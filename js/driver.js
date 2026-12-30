@@ -175,7 +175,7 @@
         (o.discount ? '<div class="card row" style="background:#FBF3D9;box-shadow:none;gap:10px"><span style="display:flex">' + I('ticket', 20, '#8A6A10') + '</span><span class="grow small"><b>بيه خصم ' + money(o.discount) + '</b><br>الزبون يدفع <span class="num">' + fmt(o.total) + '</span> بس · سلّم المحل <span class="num">' + fmt(o.shop_cash != null ? o.shop_cash : o.items_total) + '</span>' + (o.discount - (o.disc_shop || 0) > 0 ? ' · الفرق تتحمله فرات وينحسب بحسابك' : '') + '</span></div>' : '') +
         '<div class="card"><p class="lbl">الأغراض</p>' + A.liveItems(o).map(i => '<div class="row" style="padding:3px 0"><span class="num" style="flex:none;width:26px;height:26px;border-radius:8px;background:#F4F1EA;display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span>' + A.itemName(i) + '</div>').join('') + (o.note ? '<p class="small muted" style="margin:6px 0 0">ملاحظة: ' + esc(o.note) + '</p>' : '') + '</div>' +
         (picked ? '<button class="btn" id="dv" style="height:64px">' + I('cam', 22, '#fff') + 'وصلت — صوّر الطلب وسلّمه</button><p class="tiny muted" style="text-align:center;margin:0">صوّر الطلب عند الباب بس، بدون أشخاص</p>'
-          : '<button class="btn navy" id="pk" style="height:64px">' + I('bag', 22, '#1BB5B0') + 'استلمت الطلب من المحل</button>') + '</div></div>';
+          : '<button class="btn navy" id="pk" style="height:64px">' + I('bag', 22, '#1BB5B0') + 'أخذت الطلب من المحل</button>') + '</div></div>';
       const root = A.$('#app');
       A.$('#bk', root).onclick = () => A.go('/d/home');
       const pk = A.$('#pk', root); if (pk) pk.onclick = async () => {
@@ -268,7 +268,7 @@
         kv('الاسم', esc(d.full_name || '—')) + kv('رقم الموبايل', p.phone ? '<span class="num">' + esc(A.showPhone(p.phone)) + '</span>' : '—') + (mail ? kv('الإيميل', '<span class="num" style="font-weight:600">' + esc(mail) + '</span>') : '') +
         kv('المركبة', d.vehicle === 'car' ? I('car', 16) + ' سيارة' : I('moto', 16) + ' ماطور') + '<div class="row between" style="min-height:50px;gap:10px"><span class="muted">النسخة</span><b class="num">' + esc(window.FOURAT.VERSION || '') + '</b></div></div></div>' +
       // اطلب لنفسك
-      '<button type="button" id="cust" class="row" style="width:100%;border:0;border-radius:22px;padding:16px;gap:14px;text-align:right;background:#0F2A44;color:#fff;box-shadow:var(--shadow)"><span style="width:48px;height:48px;border-radius:16px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;flex:none">' + I('bag', 24, '#0F2A44') + '</span><span class="grow"><b style="font-size:17px">اطلب لنفسك</b><br><span class="small" style="color:#B9CCDB">تگدر تطلب أكل من أي محل بنفس حسابك</span></span>' + I('chev', 20, '#B9CCDB', 2.4) + '</button>' +
+      '<button type="button" id="cust" class="row" style="width:100%;border:0;border-radius:22px;padding:16px;gap:14px;text-align:right;background:#0F2A44;color:#fff;box-shadow:var(--shadow)"><span style="width:48px;height:48px;border-radius:16px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;flex:none">' + I('bag', 24, '#0F2A44') + '</span><span class="grow"><b style="font-size:17px">اطلب لنفسك</b><br><span class="small" style="color:#B9CCDB">نفس حسابك يطلب أكل من أي محل</span></span>' + I('chev', 20, '#B9CCDB', 2.4) + '</button>' +
       // الإشعارات والرنة
       A.alertsCard('حتى يرن الموبايل بالمشاوير حتى لو التطبيق مسدود') +
       '<div class="card" style="padding:4px 18px">' + A.supportRow('sup') + A.passRow('pwr') +

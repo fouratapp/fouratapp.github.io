@@ -180,7 +180,7 @@
       const today = list.filter(o => A.dayLabel(o.created_at) === 'اليوم' && o.status !== 'rejected' && o.status !== 'cancelled');
       const sales = today.reduce((a, o) => a + o.items_total, 0);
       const g = st => list.filter(o => st.includes(o.status));
-      // كل مادة: ✓ جهّزتها، و«خلصت؟» تسأل الزبون. وتحت: اقتراحات الإضافة، و«ضيف مادة بطلب الزبون»
+      // كل مادة: ✓ جهّزتها، و«خلصت؟» تسأل الزبون. وتحت: اقتراحات الإضافة، و«زيد شي على طلب الزبون»
       const editable = o => ['pending', 'accepted', 'ready'].includes(o.status);
       const exp = a => a.status === 'pending' && new Date(a.expires_at).getTime() < Date.now();
       const askOf = (o, it) => (o.order_asks || []).filter(a => a.item_id === it.id).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
@@ -191,7 +191,7 @@
           if (a.status === 'pending' && !exp(a)) st = '<span style="color:#0A7874">سألت الزبون · ننتظر <span class="num" data-exp="' + esc(a.expires_at) + '"></span></span>';
           else if (a.status === 'pending') st = '<span style="color:#C2410C">الزبون ما جاوب — اتصل بيه أو قرر انت</span>';
           else if (a.status === 'replied') st = '<span style="color:#C2410C">الزبون كتب: «' + esc(a.reply) + '» — اضغط وقرر</span>';
-        } else if (a && i.removed) st = a.status === 'accepted' ? 'الزبون وافق على البديل' : a.status === 'removed' ? 'الزبون ما يريدها' : '';
+        } else if (a && i.removed) st = a.status === 'accepted' ? 'الزبون قبل البديل' : a.status === 'removed' ? 'الزبون رفضها' : '';
         return '<div class="row" style="gap:10px;padding:9px 0;border-bottom:1px solid #ECE6DA;align-items:center;' + (i.removed ? 'opacity:.45' : '') + '">' +
           '<span class="num" style="flex:none;width:30px;height:30px;border-radius:10px;background:' + (i.checked && !i.removed ? '#0A7874;color:#fff' : '#0F2A44;color:#fff') + ';display:flex;align-items:center;justify-content:center;font-weight:800">' + i.qty + '</span>' +
           '<span class="grow"' + (ed ? ' data-ms="' + o.id + ':' + i.id + '"' : '') + '><b style="' + (i.removed ? 'text-decoration:line-through' : '') + '">' + A.itemName(i) + '</b>' +
@@ -205,7 +205,7 @@
         (a.status === 'pending' ? '<br>' + (exp(a) ? '<span style="color:#C2410C">الزبون ما جاوب — ما انضافت</span>' : '<span style="color:#0A7874">ننتظر الزبون يوافق <span class="num" data-exp="' + esc(a.expires_at) + '"></span></span>') : '') + '</span>' +
         (a.status === 'pending' && !exp(a) ? '<button type="button" data-ac="' + a.id + '" style="border:0;background:none;color:#C2410C;font-weight:700;padding:6px">إلغاء</button>' : '') + '</div>').join('');
       const itemsBox = o => '<div style="background:#fff;color:var(--navy);border-radius:18px;padding:2px 12px;margin-top:10px">' + (o.order_items || []).map(i => itemLine(o, i)).join('') + addsHTML(o) +
-        (editable(o) ? '<button type="button" data-ad="' + o.id + '" class="row" style="border:0;background:none;padding:12px 0;font-weight:700;color:#0A7874;gap:6px">' + I('plus', 18, '#0A7874', 2.6) + 'ضيف مادة بطلب الزبون</button>' : '') + '</div>' +
+        (editable(o) ? '<button type="button" data-ad="' + o.id + '" class="row" style="border:0;background:none;padding:12px 0;font-weight:700;color:#0A7874;gap:6px">' + I('plus', 18, '#0A7874', 2.6) + 'زيد شي على طلب الزبون</button>' : '') + '</div>' +
         '<p class="small" style="margin:8px 2px 0;opacity:.8">مبلغ الأكل: <b>' + money(o.items_total) + '</b>' + (o.disc_shop ? ' · خصم عليك −<b class="num">' + fmt(o.disc_shop) + '</b> · تستلم <b class="num">' + fmt(o.items_total - o.disc_shop) + '</b>' : o.discount ? ' · <span style="color:#0A7874">بيه خصم على فرات</span>' : '') + '</p>';
       const card = (o, kind) => {
         const items = itemsBox(o);
@@ -354,7 +354,7 @@
           // الخصم: يطلع للزبون السعر مشطوب ويّا النسبة
           const wasPrev = () => {
             const pr = Number(A.$('#pr', el).value), w = Number(A.$('#ws', el).value), x = A.$('#wsp', el);
-            x.innerHTML = !w ? '<span class="muted">إذا عندك خصم، اكتب السعر القديم هنا</span>' : pr > 0 && w > pr ? 'يطلع للزبون: <b>' + money(pr) + '</b> <s class="muted num">' + fmt(w) + '</s> <span class="pill orange" style="height:22px;padding:0 7px;font-size:11px"><span dir="ltr" class="num">-' + Math.round((w - pr) / w * 100) + '%</span></span>' : '<span style="color:#C2410C">لازم يكون أكبر من السعر</span>';
+            x.innerHTML = !w ? '<span class="muted">عندك خصم؟ اكتب السعر قبل الخصم</span>' : pr > 0 && w > pr ? 'يطلع للزبون: <b>' + money(pr) + '</b> <s class="muted num">' + fmt(w) + '</s> <span class="pill orange" style="height:22px;padding:0 7px;font-size:11px"><span dir="ltr" class="num">-' + Math.round((w - pr) / w * 100) + '%</span></span>' : '<span style="color:#C2410C">لازم يصير أعلى من السعر</span>';
           };
           A.$('#pr', el).addEventListener('input', wasPrev); A.$('#ws', el).oninput = wasPrev; wasPrev();
           const paintHd = () => { const b = A.$('#hd', el); b.classList.toggle('on', !d.hidden); b.setAttribute('aria-pressed', String(!d.hidden)); A.$('#hdt', el).textContent = d.hidden ? 'مخفية — الزبون ما يشوفها' : 'الزبون يشوفها بالمنيو' };
@@ -449,9 +449,9 @@
             if (!(price > 0)) return A.toast('اكتب السعر', true);
             const sv = A.$('#sv', el); sv.disabled = true;
             const was = sizes.length ? null : Math.round(Number(A.$('#ws', el).value)) || null;
-            if (was && was <= price && PM.price) { sv.disabled = false; return A.toast('السعر قبل الخصم لازم يكون أكبر من السعر', true) }
+            if (was && was <= price && PM.price) { sv.disabled = false; return A.toast('السعر قبل الخصم لازم يصير أعلى من السعر', true) }
             const keep = !PM.price && p; // بلا صلاحية الأسعار: الأسعار والخيارات تبقى مثل ما هي
-            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price: keep ? p.price : price, was_price: keep ? (p.was_price || null) : was, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null, options: keep ? (p.options || []) : opts })); close(); A.toast(!d.id && S.settings && S.settings.prod_review !== false && !(S.shop && S.shop.auto_approve) ? 'انضافت ✓ — تطلع للزبائن بعد موافقة الإدارة' : 'انحفظت'); reload() } catch (e) { A.fail(e); sv.disabled = false }
+            try { await A.api.saveProduct(Object.assign(d, { shop_id: S.shop.id, name, price: keep ? p.price : price, was_price: keep ? (p.was_price || null) : was, description: A.$('#ds', el).value.trim(), category_id: A.$('#ct', el).value || null, options: keep ? (p.options || []) : opts })); close(); A.toast(!d.id && S.settings && S.settings.prod_review !== false && !(S.shop && S.shop.auto_approve) ? 'انضافت ✓ — تبين للزبائن أول ما توافق الإدارة' : 'انحفظت'); reload() } catch (e) { A.fail(e); sv.disabled = false }
           };
           const dl = A.$('#dl', el); if (dl) dl.onclick = async () => { if (!(await A.ask('تمسح «' + d.name + '»؟', '', 'امسحها', true))) return; try { await A.api.deleteProduct(d.id); close(); reload() } catch (e) { A.fail(e) } };
         });
@@ -516,7 +516,7 @@
     const sw = (id, on) => '<button type="button" class="sw sm' + (on ? ' on' : '') + '" id="' + id + '" role="switch" aria-checked="' + !!on + '"><i></i></button>';
     const head = (ic, t, sub) => '<div class="row" style="gap:10px"><span class="ico" style="width:34px;height:34px;border-radius:12px">' + I(ic, 18, '#0A7874') + '</span><b class="grow" style="font-size:17px">' + t + '</b></div>' + (sub ? '<p class="small muted" style="margin:6px 0 0">' + sub + '</p>' : '');
     const kv = (k, v, id, more) => '<' + (id ? 'button type="button" id="' + id + '"' : 'div') + ' class="row between" style="width:100%;min-height:52px;border:0;border-bottom:1px solid #ECE6DA;background:none;padding:0;color:inherit;text-align:right;gap:10px"><span class="muted">' + k + '</span><span class="row" style="gap:6px;font-weight:700;min-width:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + v + '</span>' + (id ? I('chev', 16, '#9FB3C4', 2.4) : '') + (more || '') + '</span></' + (id ? 'button' : 'div') + '>';
-    const rate = s.rating_count ? I('starf', 13, '#B8860B') + ' <span class="num">' + (s.rating_sum / s.rating_count).toFixed(1) + '</span> <span class="tiny muted">(' + s.rating_count + ')</span>' : '<span class="muted" style="font-weight:600">ما وصل تقييم بعد</span>';
+    const rate = s.rating_count ? I('starf', 13, '#B8860B') + ' <span class="num">' + (s.rating_sum / s.rating_count).toFixed(1) + '</span> <span class="tiny muted">(' + s.rating_count + ')</span>' : '<span class="muted" style="font-weight:600">محد قيّم بعد</span>';
     const stat = (id, lbl) => '<div class="col" style="align-items:center;gap:2px;min-width:0"><b class="t num" id="' + id + '" style="font-size:22px;color:#0F2A44">…</b><span class="tiny muted" style="text-align:center">' + lbl + '</span></div>';
     const quick = (id, ic, t, bg) => '<button type="button" id="' + id + '" class="col" style="align-items:center;gap:8px;border:0;background:#fff;border-radius:20px;padding:14px 4px;box-shadow:var(--shadow);color:#0F2A44;font-weight:700;font-size:14px"><span style="width:46px;height:46px;border-radius:16px;background:' + bg + ';display:flex;align-items:center;justify-content:center">' + I(ic, 22, '#0F2A44') + '</span>' + t + '</button>';
     const pic = (id, w, h, url, ic, t, sub) => '<button type="button" id="' + id + '" class="photo" style="width:' + w + ';height:' + h + 'px;border-radius:20px;flex-direction:column;gap:4px;font-weight:700;color:#0A7874;flex:none;' + (url ? 'background-image:url(\'' + esc(url) + '\');border:0' : 'border:2px dashed #1BB5B0;background-color:#E3F6F4') + '">' + (url ? '' : I(ic, 24, '#0A7874') + '<span>' + t + '</span><span class="tiny muted" style="font-weight:500">' + sub + '</span>') + '</button>';
@@ -541,7 +541,7 @@
       A.alertsCard('حتى ترن الطلبات حتى لو التطبيق مسدود') +
       // الدوام
       '<div class="card">' + head('clock', 'الدوام') +
-        '<div class="row mt" style="gap:8px"><button type="button" class="chip' + (!two ? ' on' : '') + '" data-two="0">دوام واحد</button><button type="button" class="chip' + (two ? ' on' : '') + '" data-two="1">دوامين — أعزل الظهر</button></div>' +
+        '<div class="row mt" style="gap:8px"><button type="button" class="chip' + (!two ? ' on' : '') + '" data-two="0">دوام واحد</button><button type="button" class="chip' + (two ? ' on' : '') + '" data-two="1">دوامين — عندي استراحة الظهر</button></div>' +
         '<p class="lbl" id="l1" style="margin:12px 0 0">' + (two ? I('sun', 15, '#8A6A10') + ' دوام الصبح' : '') + '</p><div class="row" style="gap:8px">' + tf('ot', 'يفتح', s.open_time || '10:00') + tf('ct', 'يسكّر', s.close_time || '23:00') + '</div>' +
         '<div id="sh2" style="' + (two ? '' : 'display:none') + '"><p class="lbl" style="margin:10px 0 0">' + I('moon', 15, '#0F2A44') + ' دوام العصر</p><div class="row" style="gap:8px">' + tf('ot2', 'يرجع يفتح', s.open2 || '16:00') + tf('ct2', 'يسكّر', s.close2 || '23:00') + '</div></div>' +
         '<p class="lbl" style="margin:12px 0 6px">أيام الدوام — دوس اليوم حتى تشغّله أو تطفيه</p><div class="row between">' + DAYS.map(([t, d]) => '<button class="dy" data-d="' + d + '" style="width:38px;height:38px;border-radius:50%;border:0;font-weight:700;' + ((s.open_days || []).includes(d) ? 'background:#0F2A44;color:#fff' : 'background:#F4F1EA;color:#7D8E9E') + '">' + t + '</button>').join('') + '</div>' +
@@ -563,7 +563,7 @@
         '<div class="row mt" style="gap:12px;align-items:stretch">' + pic('lgP', '96px', 96, s.logo_url, 'shop', 'الشعار', '') + '<span class="grow col" style="justify-content:center"><b>الشعار</b><span class="small muted">يطلع للزبائن بقائمة المحلات</span></span></div>' +
         '<div class="mt">' + pic('cvP', '100%', 130, s.cover_url, 'cam', 'صورة الغلاف', 'تطلع فوك صفحة محلك — غير عن الشعار') + '</div></div>' +
       // اطلب لنفسك
-      '<button type="button" id="cust" class="row" style="width:100%;border:0;border-radius:22px;padding:16px;gap:14px;text-align:right;background:#0F2A44;color:#fff;box-shadow:var(--shadow)"><span style="width:48px;height:48px;border-radius:16px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;flex:none">' + I('bag', 24, '#0F2A44') + '</span><span class="grow"><b style="font-size:17px">' + (PM.owner ? 'اطلب لنفسك' : 'رجوع للتطبيق') + '</b><br><span class="small" style="color:#B9CCDB">' + (PM.owner ? 'تگدر تطلب أكل من أي محل بنفس حسابك' : 'تطلب كزبون بنفس حسابك') + '</span></span>' + I('chev', 20, '#B9CCDB', 2.4) + '</button>' +
+      '<button type="button" id="cust" class="row" style="width:100%;border:0;border-radius:22px;padding:16px;gap:14px;text-align:right;background:#0F2A44;color:#fff;box-shadow:var(--shadow)"><span style="width:48px;height:48px;border-radius:16px;background:#1BB5B0;display:flex;align-items:center;justify-content:center;flex:none">' + I('bag', 24, '#0F2A44') + '</span><span class="grow"><b style="font-size:17px">' + (PM.owner ? 'اطلب لنفسك' : 'رجوع للتطبيق') + '</b><br><span class="small" style="color:#B9CCDB">' + (PM.owner ? 'نفس حسابك يطلب أكل من أي محل' : 'تطلب كزبون بنفس حسابك') + '</span></span>' + I('chev', 20, '#B9CCDB', 2.4) + '</button>' +
       // الباقي
       '<div class="card" style="padding:4px 18px">' +
         rowBtn('lg', 'doc', 'سجل التعديلات', 'منو غيّر سعر أو خلّص أكلة، وشوكت') +
@@ -610,7 +610,7 @@
       if (two) {
         if (!o2 || !c2) return A.toast('اكتب دوام العصر', true);
         const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
-        if (m(c1) <= m(o1)) return A.toast('دوام الصبح لازم يسكّر بعد ما يفتح', true);
+        if (m(c1) <= m(o1)) return A.toast('وقت السد لازم يصير بعد وقت الفتح', true);
         if (m(o2) < m(c1)) return A.toast('دوام العصر لازم يبدي بعد ما يخلص الصبح', true);
       }
       if (!days.length) return A.toast('اختار يوم واحد على الأقل', true);

@@ -80,7 +80,7 @@
       A.$$('[data-as]').forEach(b => b.onclick = () => A.assignSheet(orders.find(o => o.id === b.dataset.as), () => draw().catch(() => { })));
       A.$$('[data-cx]').forEach(b => b.onclick = () => {
         A.sheet('<h2 class="t t2">تلغي الطلب؟</h2><label class="field mt"><input id="rs" placeholder="السبب (الزبون يشوفه)"></label><button class="btn red mt" id="ok">إي، ألغيه</button>', (el, close) => {
-          A.$('#ok', el).onclick = async () => { try { await A.api.adminCancel(b.dataset.cx, A.$('#rs', el).value.trim() || 'انلغى من الإدارة'); close(); draw() } catch (e) { A.fail(e) } };
+          A.$('#ok', el).onclick = async () => { try { await A.api.adminCancel(b.dataset.cx, A.$('#rs', el).value.trim() || 'الإدارة لغته'); close(); draw() } catch (e) { A.fail(e) } };
         });
       });
     };
@@ -142,7 +142,7 @@
         (prods.length ? groups.filter(g => g[1].length).map(([cn, ps]) => '<p class="lbl mt" style="font-weight:700;color:var(--navy)">' + esc(cn) + ' <span class="muted num">' + ps.length + '</span></p><div class="card" style="padding:2px 14px">' +
           ps.map(p => '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);' + (p.available === false ? 'opacity:.5' : '') + '"><span class="photo" style="width:52px;height:52px;border-radius:14px;flex:none;' + (p.image_url ? 'background-image:url(\'' + esc(p.image_url) + '\')' : '') + '">' + (p.image_url ? '' : I('menu', 20, '#0A7874')) + '</span>' +
             '<span class="grow"><b>' + esc(p.name) + '</b>' + (p.description ? '<br><span class="tiny muted">' + esc(String(p.description).slice(0, 70)) + '</span>' : '') + (p.available === false ? '<br><span class="tiny" style="color:#C2410C">خلصان</span>' : '') + '</span><b class="num" style="white-space:nowrap">' + fmt(p.price) + '</b></div>').join('') + '</div>').join('')
-          : '<div class="card mt" style="text-align:center"><p class="muted">صاحب المحل بعده ما ضاف المنيو</p></div>') +
+          : '<div class="card mt" style="text-align:center"><p class="muted">المنيو فارغ — المحل ما نزّل أكلاته بعد</p></div>') +
         '</div>';
       A.$('#x', box).onclick = close;
       const cp = A.$('#cpm', box); if (cp) cp.onclick = async () => { const all = await A.api.adminShops().catch(() => []); A.copyMenuSheet(s, all, () => onChange && onChange()) };

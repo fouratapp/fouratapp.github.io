@@ -61,7 +61,7 @@
         let why = ''; A.$$('[data-why]', el).forEach(c => c.onclick = () => { why = c.dataset.why; A.$$('[data-why]', el).forEach(x => x.classList.toggle('on', x === c)); A.$('#ok', el).disabled = false });
         A.$('#ok', el).onclick = async () => { try { await A.api.boxDecide(b.dataset.no, false, why); close(); A.toast('انرفض — وصله إشعار'); load() } catch (e) { A.fail(e) } };
       }));
-      A.$$('[data-ask]', R).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.boxAsk(b.dataset.ask); A.toast('وصله إشعار يصوّر'); load() } catch (e) { A.fail(e); b.disabled = false } });
+      A.$$('[data-ask]', R).forEach(b => b.onclick = async () => { b.disabled = true; try { await A.api.boxAsk(b.dataset.ask); A.toast('انرسله تنبيه حتى يصوّر'); load() } catch (e) { A.fail(e); b.disabled = false } });
     };
     load();
   });

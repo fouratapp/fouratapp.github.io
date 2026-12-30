@@ -16,8 +16,8 @@
       (x.customer_phone ? '<a class="btn ghost sm" style="width:auto" href="' + tel(x.customer_phone) + '">' + I('phone', 16) + 'الزبون</a>' : '') +
       '<a class="btn sm" style="width:auto;text-decoration:none" href="#' + (x.kind === 'errand' ? '/a/errands' : '/a/orders?f=late') + '">افتح</a></div></div>';
     el.innerHTML = (stuck.length ? '<h2 class="t t3 mt2 row" style="gap:8px"><span class="pulse" style="width:12px;height:12px;border-radius:50%;background:#C2410C"></span>واكفة تحتاجك <span class="num muted small">' + stuck.length + '</span></h2><div class="col mt" style="gap:10px">' + stuck.slice(0, 8).map(card).join('') + '</div>' : '') +
-      (bxp.length ? '<a href="#/a/boxes" class="card row mt2" style="text-decoration:none;color:inherit;box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)"><span class="ico" style="background:#E3F6F4;">' + I('box', 20, '#0A7874') + '</span><span class="grow"><b>صور صناديق تنتظرك</b><br><span class="small muted">' + esc(bxp.map(b => b.name).slice(0, 3).join('، ')) + '</span></span><span class="pill tq"><span class="num">' + bxp.length + '</span></span></a>' : '') +
-      (pend.length ? '<a href="#/a/review" class="card row mt2" style="text-decoration:none;color:inherit;box-shadow:inset 0 0 0 2px #C9A227,var(--shadow)"><span class="ico" style="background:#FBF3D9">' + I('menu', 20, '#8A6A10') + '</span><span class="grow"><b>مواد جديدة تنتظر موافقتك</b><br><span class="small muted">' + esc([...new Set(pend.map(p => p.shop_name))].slice(0, 3).join('، ')) + '</span></span><span class="pill" style="background:#C9A227;color:#0F2A44"><span class="num">' + pend.length + '</span></span></a>' : '');
+      (bxp.length ? '<a href="#/a/boxes" class="card row mt2" style="text-decoration:none;color:inherit;box-shadow:inset 0 0 0 2px #1BB5B0,var(--shadow)"><span class="ico" style="background:#E3F6F4;">' + I('box', 20, '#0A7874') + '</span><span class="grow"><b>صور صناديق تنتظر قرارك</b><br><span class="small muted">' + esc(bxp.map(b => b.name).slice(0, 3).join('، ')) + '</span></span><span class="pill tq"><span class="num">' + bxp.length + '</span></span></a>' : '') +
+      (pend.length ? '<a href="#/a/review" class="card row mt2" style="text-decoration:none;color:inherit;box-shadow:inset 0 0 0 2px #C9A227,var(--shadow)"><span class="ico" style="background:#FBF3D9">' + I('menu', 20, '#8A6A10') + '</span><span class="grow"><b>أكلات جديدة تنتظر موافقتك</b><br><span class="small muted">' + esc([...new Set(pend.map(p => p.shop_name))].slice(0, 3).join('، ')) + '</span></span><span class="pill" style="background:#C9A227;color:#0F2A44"><span class="num">' + pend.length + '</span></span></a>' : '');
   };
 
   // ═════════ موافقة المواد الجديدة ═════════
@@ -48,7 +48,7 @@
       bind();
     };
     const decide = async (ids, ok) => {
-      if (ok) { try { await A.api.reviewDecide(ids, true); A.toast('صارت تطلع للزبائن ✓'); load() } catch (e) { A.fail(e) } return }
+      if (ok) { try { await A.api.reviewDecide(ids, true); A.toast('صارت بالمنيو للزبائن ✓'); load() } catch (e) { A.fail(e) } return }
       A.sheet('<h2 class="t t2">ليش ترفضها؟</h2><p class="muted">السبب يوصل للمحل، ومن يعدّلها ترجع لك</p><div class="row" style="gap:8px;flex-wrap:wrap">' + ['الصورة مو واضحة', 'السعر غلط', 'الاسم مو واضح', 'مو مسموح بالتطبيق'].map(t => '<button type="button" class="chip" data-why="' + t + '">' + t + '</button>').join('') + '</div>' +
         '<textarea class="area mt" id="why" maxlength="200" placeholder="أو اكتب السبب"></textarea><button class="btn red mt" id="ok">ارفض</button>', (el, close) => {
           A.$$('[data-why]', el).forEach(b => b.onclick = () => { A.$('#why', el).value = b.dataset.why });
