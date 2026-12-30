@@ -137,6 +137,26 @@ textarea.area{width:100%;min-height:84px;border:0;border-radius:16px;background:
 :focus-visible{outline:3px solid var(--tq);outline-offset:2px}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline:0}
 .field:focus-within,textarea.area:focus{box-shadow:inset 0 0 0 2px var(--tq)}
+/* 1.18.1 خيارات الأكلة بشكل فرات: دوائر للي يختار وحدة، وورقة وصل للإضافات */
+.obare{border:0;background:transparent;outline:0;font:inherit;font-size:16px;color:inherit;min-width:0;height:42px;padding:0}
+.obare::placeholder{color:#9FB3C4;font-weight:500}
+.omark{width:18px;height:18px;flex:none;border:2px solid;background:#fff;display:inline-block}
+.orow{display:flex;align-items:center;gap:7px;background:#fff;border-radius:14px;padding:0 6px 0 12px;min-height:46px}
+.orow:focus-within{box-shadow:inset 0 0 0 2px var(--tq)}
+.osep{width:1.5px;height:24px;background:#E5E0D5;flex:none}
+.olead{flex:0 1 44px;min-width:10px;align-self:center;border-bottom:2px dotted #D9C9A8;margin-top:12px}
+.oprice{display:flex;align-items:center;gap:2px;width:72px;flex:none;color:var(--tq2);font-weight:700}
+.oprice .obare{width:100%;text-align:center;font-weight:700;color:var(--tq2);-moz-appearance:textfield}
+.oprice .obare::-webkit-inner-spin-button,.oprice .obare::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ox{position:relative;width:32px;height:32px;border:0;border-radius:10px;background:#F4F1EA;display:flex;align-items:center;justify-content:center;flex:none}
+.ox::after{content:'';position:absolute;inset:-6px}
+.ogrp{border-radius:18px;padding:12px}
+.ogrp.sz{background:var(--mint)} .ogrp.pk{background:#EEF3F8}
+.rcpt{filter:drop-shadow(0 4px 10px rgba(15,42,68,.08))}
+.rcpt svg{display:block}
+.rcpt-b{background:#F7EFE0;padding:8px 14px 6px}
+.rcpt .orow{background:transparent;border-radius:0;border-bottom:1.5px dashed #EADFC9;padding:0 2px}
+.rcpt .oprice,.rcpt .oprice .obare{color:#B25E12}
 /* السلة: نبضة صغيرة لمّا تنضاف أكلة */
 @keyframes bump{40%{transform:scale(1.3)}}
 .bump{animation:bump .35s ease}
@@ -146,26 +166,26 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:0}
 <body>
 <div id="app"><div class="spin" style="margin-top:45vh"></div></div>
 <div id="toast"></div>
-<script src="vendor/supabase.js?v=1173"></script>
-<script src="js/config.js?v=1173"></script>
-<script src="js/icons.js?v=1173"></script>
-<script src="js/scenes.js?v=1173"></script>
-<script src="js/core.js?v=1173"></script>
-<script>if (/[?&]mock=1/.test(location.search) || (window.FOURAT && FOURAT.MOCK)) document.write('<script src="js/mock.js?v=1173"><\/script>')</script>
-<script src="js/auth.js?v=1173"></script>
-<script src="js/customer.js?v=1173"></script>
-<script src="js/shop.js?v=1173"></script>
-<script src="js/driver.js?v=1173"></script>
-<script src="js/admin.js?v=1173"></script>
-<script src="js/admin2.js?v=1173"></script>
-<script src="js/support.js?v=1173"></script>
-<script src="js/more.js?v=1173"></script>
-<script src="js/tools.js?v=1173"></script>
-<script src="js/coupons.js?v=1173"></script>
-<script src="js/errands.js?v=1173"></script>
-<script src="js/insights.js?v=1173"></script>
-<script src="js/invoices.js?v=1173"></script>
-<script src="js/boxes.js?v=1173"></script>
+<script src="vendor/supabase.js?v=1181"></script>
+<script src="js/config.js?v=1181"></script>
+<script src="js/icons.js?v=1181"></script>
+<script src="js/scenes.js?v=1181"></script>
+<script src="js/core.js?v=1181"></script>
+<script>if (/[?&]mock=1/.test(location.search) || (window.FOURAT && FOURAT.MOCK)) document.write('<script src="js/mock.js?v=1181"><\/script>')</script>
+<script src="js/auth.js?v=1181"></script>
+<script src="js/customer.js?v=1181"></script>
+<script src="js/shop.js?v=1181"></script>
+<script src="js/driver.js?v=1181"></script>
+<script src="js/admin.js?v=1181"></script>
+<script src="js/admin2.js?v=1181"></script>
+<script src="js/support.js?v=1181"></script>
+<script src="js/more.js?v=1181"></script>
+<script src="js/tools.js?v=1181"></script>
+<script src="js/coupons.js?v=1181"></script>
+<script src="js/errands.js?v=1181"></script>
+<script src="js/insights.js?v=1181"></script>
+<script src="js/invoices.js?v=1181"></script>
+<script src="js/boxes.js?v=1181"></script>
 <script>App.start()</script>
 </body>
 </html>

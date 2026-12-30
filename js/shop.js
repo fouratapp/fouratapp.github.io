@@ -321,17 +321,17 @@
     function editProduct(p) {
       const d = Object.assign({ name: '', price: '', description: '', category_id: cat !== 'all' ? cat : (cats[0] && cats[0].id) || null, image_url: null, available: true }, p || {});
       d.options = JSON.parse(JSON.stringify((p && p.options) || []));
-      const step = (n, t, sub) => '<div class="row" style="gap:10px;margin:0 0 10px"><span style="width:30px;height:30px;border-radius:50%;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none" class="num">' + n + '</span><b class="grow" style="font-size:17px">' + t + '</b>' + (sub ? '<span class="tiny muted">' + sub + '</span>' : '') + '</div>';
-      const box = inner => '<div style="background:#fff;border-radius:22px;padding:14px;box-shadow:inset 0 0 0 1.5px #ECE6DA">' + inner + '</div>';
+      // 1.18.1: شكل فرات نفسه (عبد: «يشبه الإضافات مالاتنه») — عنوان صغير فوك كل كارت (بلا أرقام)،
+      // اللي يختار وحدة = كارت بدوائر، والإضافات = ورقة وصل بحافة مشرشرة ونقاط لحد السعر
+      const box = (t, inner, sub) => '<div><div class="row" style="gap:8px;margin:0 6px 8px;align-items:baseline"><b style="font-size:15px">' + t + '</b>' + (sub ? '<span class="tiny muted">' + sub + '</span>' : '') + '</div>' +
+        '<div style="background:#fff;border-radius:22px;padding:14px;box-shadow:inset 0 0 0 1.5px #ECE6DA">' + inner + '</div></div>';
       const fl = (lbl, ic, html) => '<p class="lbl" style="margin:10px 2px 6px">' + lbl + '</p><label class="field" style="gap:10px"><span style="width:34px;height:34px;border-radius:12px;background:#E3F6F4;display:flex;align-items:center;justify-content:center;flex:none">' + I(ic, 18, '#0A7874') + '</span>' + html + '</label>';
-      A.sheet('<h2 class="t t2">' + (p ? 'عدّل الأكلة' : 'أكلة جديدة') + '</h2><p class="small muted" style="margin:2px 0 0">3 خطوات وتطلع بالمنيو</p>' +
-        '<div class="col mt" style="gap:12px">' +
-        // 1) الصورة
-        box(step(1, 'صورة الأكلة') +
+      A.sheet('<h2 class="t t2">' + (p ? 'عدّل الأكلة' : 'أكلة جديدة') + '</h2><p class="small muted" style="margin:2px 0 0">' + (p ? 'غيّر اللي تريده واحفظ' : 'صورة، اسم وسعر — وتطلع بالمنيو') + '</p>' +
+        '<div class="col mt" style="gap:16px">' +
+        box('الصورة',
           '<button type="button" id="im" class="photo" style="width:100%;height:160px;border-radius:18px;border:2px dashed #1BB5B0;background-color:#E3F6F4;flex-direction:column;gap:6px;font-weight:700;color:#0A7874;' + (d.image_url ? 'background-image:url(\'' + esc(d.image_url) + '\');border-style:solid' : '') + '">' + (d.image_url ? '' : '<span style="width:56px;height:56px;border-radius:18px;background:#0A7874;display:flex;align-items:center;justify-content:center">' + I('cam', 28, '#fff') + '</span>دوس وصوّر الأكلة<span class="tiny muted" style="font-weight:500">أو اختار صورة من الموبايل</span>') + '</button>' +
-          '<p class="small" style="margin:10px 0 0;background:#FBF3D9;border-radius:14px;padding:10px 12px;line-height:1.6">' + I('cam', 16, '#8A6A10') + ' <b>حتى تطلع صورتك حلوة:</b> صوّرها بضو النهار، قريبة، وخلّي الأكلة تبين كلها بالصورة.</p>') +
-        // 2) المعلومات
-        box(step(2, 'معلومات الأكلة') +
+          '<p class="tiny muted row" style="gap:6px;margin:10px 2px 0">' + I('sun', 15, '#B8860B') + 'الضو الطبيعي يبيّن الأكلة أطيب — صوّرها قرب الشباك</p>') +
+        box('المعلومات',
           fl('اسم الأكلة', 'tag', '<input id="n" placeholder="مثلاً: لفة كص دجاج" value="' + esc(d.name) + '">') +
           '<div id="prw">' + fl('السعر', 'wallet', '<input id="pr" type="number" inputmode="numeric" placeholder="السعر بالدينار" value="' + esc(d.price) + '"><span class="muted">د.ع</span>') + '</div>' +
           '<p class="small" id="prn" style="display:none;margin:8px 4px 0;color:#0A7874;font-weight:600">السعر ينحسب من الأحجام (الأرخص يطلع بالمنيو)</p>' +
@@ -340,12 +340,7 @@
           '<p class="lbl" style="margin:10px 2px 6px">القسم</p><div class="row" style="gap:8px"><label class="field grow"><select id="ct"><option value="">بدون قسم</option>' + cats.map(c => '<option value="' + c.id + '"' + (c.id === d.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
           '<button type="button" class="btn line sm" id="nct" style="height:56px;width:auto;padding:0 14px;flex:none">' + I('plus', 18, '#0A7874', 2.6) + 'قسم</button></div>' +
           '<p class="tiny muted" style="margin:6px 4px 0">الأقسام تطلع للزبون فوك المنيو</p>') +
-        // 3) الخيارات
-        box(step(3, 'خيارات الأكلة', 'مو ضروري') + '<div id="og" class="col" style="gap:12px">' +
-          '<div style="border-radius:20px;background:#E3F6F4;padding:12px"><div class="row" style="gap:12px"><span style="width:48px;height:48px;border-radius:16px;background:#0A7874;display:flex;align-items:center;justify-content:center;flex:none">' + I('grid', 22, '#fff') + '</span><span class="grow"><b style="font-size:16px">الأحجام / النكهات / الأنواع</b><br><span class="small muted">الزبون يختار وحدة بس</span></span></div>' +
-            '<div id="ogA" class="col mt" style="gap:10px"></div><div class="row wrap mt" style="gap:8px" id="addA"></div></div>' +
-          '<div style="border-radius:20px;background:#FBF7F0;padding:12px"><div class="row" style="gap:12px"><span style="width:48px;height:48px;border-radius:16px;background:#E08A2E;display:flex;align-items:center;justify-content:center;flex:none">' + I('plus', 24, '#fff', 2.6) + '</span><span class="grow"><b style="font-size:16px">الإضافات</b><br><span class="small muted">الزبون يگدر يختار أكثر من وحدة</span></span></div>' +
-            '<div id="ogB" class="col mt" style="gap:10px"></div></div></div>') +
+        box('الحجم والإضافات', '<div id="og" class="col" style="gap:12px"></div>', 'مو ضروري') +
         // تطلع للزبائن + الحفظ
         '<div class="row" style="gap:12px;background:#fff;border-radius:22px;padding:14px;box-shadow:inset 0 0 0 1.5px #ECE6DA"><span class="grow"><b>تطلع للزبائن</b><br><span class="small muted" id="hdt"></span></span><button type="button" class="sw" id="hd" aria-label="تطلع للزبائن"><i></i></button></div>' +
         '<button class="btn" id="sv">احفظ</button>' + (p ? '<button class="btn red" id="dl">امسح الأكلة</button>' : '') + '</div>', (el, close) => {
@@ -364,36 +359,48 @@
           A.$('#pr', el).addEventListener('input', wasPrev); A.$('#ws', el).oninput = wasPrev; wasPrev();
           const paintHd = () => { const b = A.$('#hd', el); b.classList.toggle('on', !d.hidden); b.setAttribute('aria-pressed', String(!d.hidden)); A.$('#hdt', el).textContent = d.hidden ? 'مخفية — الزبون ما يشوفها' : 'الزبون يشوفها بالمنيو' };
           A.$('#hd', el).onclick = () => { d.hidden = !d.hidden; paintHd() }; paintHd();
+          const ZIG = '<svg viewBox="0 0 340 10" width="100%" height="10" preserveAspectRatio="none" aria-hidden="true"><path d="' + Array.from({ length: 34 }, (_, i) => (i ? 'L' : 'M') + (i * 10) + ' 10 L' + (i * 10 + 5) + ' 1').join(' ') + ' L340 10Z" fill="#F7EFE0"/></svg>';
+          const KTXT = { size: ['حجم', 'حجم ثاني', 'سعر الحجم = سعر الأكلة'], flavor: ['نكهة', 'نكهة ثانية', 'ما تزيد بالسعر؟ خلّي السعر فارغ'], type: ['نوع', 'نوع ثاني', 'ما يزيد بالسعر؟ خلّي السعر فارغ'] };
+          const QUICK = [['جبن', 500], ['صوص', 250], ['خبز زيادة', 250], ['بطاطا', 1000]];
           const drawOpts = () => {
             const hasSize = d.options.some(g => g.t === 'size');
             A.$('#prw', el).style.display = hasSize ? 'none' : '';
             A.$('#prn', el).style.display = hasSize ? '' : 'none';
             A.$('#wsw', el).style.display = hasSize ? 'none' : '';
-            const card = (g, gi) => {
-              const k = KINDS[kindOf(g)];
-              return '<div style="border-radius:18px;padding:12px;background:#fff;box-shadow:inset 0 0 0 2px ' + (g.t === 'size' ? '#1BB5B0' : g.t === 'extra' ? '#F2D9A6' : '#B9CCDB') + '">' +
-                '<div class="row" style="gap:8px"><span class="pill ' + (g.t === 'size' ? 'tq' : g.t === 'extra' ? 'sand' : 'navy') + '" style="height:30px;font-size:12px;flex:none">' + k.btn + '</span>' +
-                '<label class="field grow" style="height:44px"><input data-gn="' + gi + '" value="' + esc(g.name) + '" placeholder="اسم المجموعة"></label>' +
-                '<button type="button" class="icon-btn" data-gd="' + gi + '" aria-label="امسح المجموعة" style="background:#FDEEE6">' + I('trash', 18, '#C2410C') + '</button></div>' +
-                '<p class="tiny muted" style="margin:6px 2px">' + k.hint + '</p>' +
-                '<div class="col" style="gap:8px">' + g.items.map((it, ii) => '<div class="row" style="gap:6px">' +
-                  '<label class="field grow" style="height:46px"><input data-in="' + gi + ':' + ii + '" value="' + esc(it.n) + '" placeholder="مثلاً: ' + esc(k.ph[ii % k.ph.length]) + '"></label>' +
-                  '<label class="field" style="height:46px;width:118px;flex:none;padding:0 10px"><input data-ip="' + gi + ':' + ii + '" type="number" inputmode="numeric" value="' + esc(it.p || '') + '" placeholder="' + k.pp + '" style="text-align:center"></label>' +
-                  '<button type="button" class="icon-btn" data-id="' + gi + ':' + ii + '" aria-label="امسح الخيار" style="width:40px;height:40px;background:#F4F1EA">' + I('x', 16, '#7D8E9E', 2.4) + '</button></div>').join('') + '</div>' +
-                '<button type="button" class="link" data-ia="' + gi + '" style="padding:10px 2px 2px;font-weight:600;border:0;background:none">+ ' + (g.t === 'extra' ? 'إضافة' : 'خيار') + '</button></div>';
-            };
+            // دائرة = يختار وحدة، مربع = يأشّر على أكثر من وحدة (نفس اللي يشوفه الزبون)
+            const mark = (sq, c) => '<span class="omark" aria-hidden="true" style="border-radius:' + (sq ? '6px' : '50%') + ';border-color:' + c + '"></span>';
+            const row = (g, gi, it, ii, k) => '<div class="orow">' + mark(g.t === 'extra', g.t === 'extra' ? '#E08A2E' : g.t === 'size' ? '#0A7874' : '#0F2A44') +
+              '<input class="obare grow" data-in="' + gi + ':' + ii + '" value="' + esc(it.n) + '" placeholder="' + esc(k.ph[ii % k.ph.length]) + '" aria-label="الاسم">' +
+              '<span class="' + (g.t === 'extra' ? 'olead' : 'osep') + '" aria-hidden="true"></span>' +
+              '<span class="oprice">' + (g.t === 'size' ? '' : '<b>+</b>') + '<input class="obare num" data-ip="' + gi + ':' + ii + '" type="number" inputmode="numeric" value="' + esc(it.p || '') + '" placeholder="' + (g.t === 'size' ? 'السعر' : '0') + '" aria-label="السعر"></span>' +
+              '<button type="button" class="ox" data-id="' + gi + ':' + ii + '" aria-label="امسح">' + I('x', 14, '#7D8E9E', 2.6) + '</button></div>';
+            const head = (g, gi, label, cls) => '<div class="row" style="gap:8px;margin-bottom:6px"><input class="obare grow" data-gn="' + gi + '" value="' + esc(g.name) + '" placeholder="اسم المجموعة" aria-label="اسم المجموعة" style="font-weight:800;height:36px">' +
+              '<span class="pill ' + cls + '" style="height:26px;font-size:12px;flex:none">' + label + '</span><button type="button" class="ox" data-gd="' + gi + '" aria-label="امسح المجموعة" style="background:#FDEEE6">' + I('trash', 15, '#C2410C') + '</button></div>';
+            const rcpt = inner => '<div class="rcpt">' + ZIG + '<div class="rcpt-b">' + inner + '</div><div style="transform:scaleY(-1)">' + ZIG + '</div></div>';
             const idx = d.options.map((g, gi) => [g, gi]);
-            const hA = idx.filter(([g]) => g.t !== 'extra').map(([g, gi]) => card(g, gi)).join(''); A.$('#ogA', el).innerHTML = hA; A.$('#ogA', el).style.display = hA ? '' : 'none';
-            const ex = idx.filter(([g]) => g.t === 'extra');
-            const QUICK = [['جبن', 500], ['صوص', 250], ['خبز زيادة', 250], ['بطاطا', 1000]];
-            A.$('#ogB', el).innerHTML = ex.length ? ex.map(([g, gi]) => card(g, gi)).join('') + '<button type="button" class="chip" data-ag="extra" style="align-self:flex-start;background:#fff">' + I('plus', 16, '#E08A2E', 2.6) + 'مجموعة إضافات ثانية</button>' :
-              '<div style="border:2px dashed #F2D9A6;border-radius:18px;padding:14px;text-align:center"><div class="row wrap" style="gap:8px;justify-content:center">' + QUICK.map(([n, pr]) => '<button type="button" class="chip" data-qx="' + esc(n) + ':' + pr + '" style="background:#fff">' + esc(n) + ' <b class="num" style="color:#E08A2E">+' + fmt(pr) + '</b></button>').join('') + '</div>' +
-              '<p style="margin:10px 0 4px;font-weight:700">ما بيها إضافات بعد</p><button type="button" class="link" data-ag="extra" style="border:0;background:none;font-weight:700;color:#0A7874">' + I('plus', 16, '#0A7874', 2.6) + ' ضيف أول إضافة</button></div>';
-            A.$('#addA', el).innerHTML = Object.entries(KINDS).filter(([kk]) => kk !== 'extra' && !(kk === 'size' && hasSize)).map(([kk, k]) => '<button type="button" class="chip" data-ag="' + kk + '" style="background:#fff">' + I('plus', 16, '#0A7874', 2.6) + k.btn + '</button>').join('');
-            A.$$('[data-qx]', el).forEach(x => x.onclick = () => {
-              if (d.options.length >= 8) return A.toast('أكثر شي 8 مجموعات', true);
+            const one = idx.filter(([g]) => g.t !== 'extra'), many = idx.filter(([g]) => g.t === 'extra');
+            const have = new Set(many.flatMap(([g]) => g.items.map(i => String(i.n || '').trim())));
+            const quick = QUICK.filter(([n]) => !have.has(n));
+            og.innerHTML =
+              '<div class="row small muted" style="gap:16px;flex-wrap:wrap">' + '<span class="row" style="gap:6px">' + mark(false, '#0A7874') + 'يختار وحدة</span><span class="row" style="gap:6px">' + mark(true, '#E08A2E') + 'يأشّر على هواية</span></div>' +
+              one.map(([g, gi]) => { const kk = kindOf(g), k = KINDS[kk], tx = KTXT[kk];
+                return '<div class="ogrp ' + (g.t === 'size' ? 'sz' : 'pk') + '">' + head(g, gi, tx[0], g.t === 'size' ? 'tq' : 'navy') +
+                  '<div class="col" style="gap:6px">' + g.items.map((it, ii) => row(g, gi, it, ii, k)).join('') + '</div>' +
+                  '<div class="row between" style="gap:8px;margin-top:8px"><button type="button" class="link" data-ia="' + gi + '" style="border:0;background:none;font-weight:700;padding:6px 2px;white-space:nowrap">+ ' + tx[1] + '</button><span class="tiny muted">' + tx[2] + '</span></div></div>' }).join('') +
+              (many.length ? many.map(([g, gi]) => rcpt(head(g, gi, 'إضافات', 'sand') + '<div class="col">' + g.items.map((it, ii) => row(g, gi, it, ii, KINDS.extra)).join('') + '</div>' +
+                '<button type="button" class="link" data-ia="' + gi + '" style="border:0;background:none;font-weight:700;padding:10px 2px 2px;color:#B25E12">+ إضافة</button>')).join('') :
+                rcpt('<div class="row" style="gap:10px">' + mark(true, '#E08A2E') + '<span class="grow"><b>ورقة الإضافات</b><br><span class="tiny muted">جبن، صوص، خبز… الزبون يأشّر على اللي يريده</span></span>' +
+                  '<button type="button" class="chip" data-ag="extra" style="background:#fff;flex:none">' + I('plus', 16, '#E08A2E', 2.6) + 'إضافة</button></div>')) +
+              (quick.length ? '<div class="row wrap" style="gap:6px;align-items:center"><span class="tiny muted">بسرعة:</span>' + quick.map(([n, pr]) => '<button type="button" class="chip" data-qx="' + esc(n) + ':' + pr + '" style="background:#fff;height:36px">' + esc(n) + ' <b class="num" style="color:#B25E12">+' + fmt(pr) + '</b></button>').join('') + '</div>' : '') +
+              '<div class="row wrap" style="gap:6px;align-items:center;border-top:1.5px dashed #ECE6DA;padding-top:12px"><span class="small" style="font-weight:700">ضيف للأكلة:</span>' +
+              Object.keys(KTXT).filter(kk => !(kk === 'size' && hasSize)).map(kk => '<button type="button" class="chip" data-ag="' + kk + '" style="background:#fff;height:36px">' + I('plus', 15, '#0A7874', 2.6) + KTXT[kk][0] + '</button>').join('') +
+              (many.length ? '<button type="button" class="chip" data-ag="extra" style="background:#fff;height:36px">' + I('plus', 15, '#E08A2E', 2.6) + 'ورقة إضافات ثانية</button>' : '') + '</div>';
+            A.$$('[data-qx]', og).forEach(x => x.onclick = () => {
               const [n, pr] = x.dataset.qx.split(':');
-              d.options.push({ t: 'extra', name: 'الإضافات', _k: 'extra', items: [{ n, p: pr }] });
+              let g = d.options.find(o => o.t === 'extra');
+              if (!g) { if (d.options.length >= 8) return A.toast('أكثر شي 8 مجموعات', true); g = { t: 'extra', name: KINDS.extra.name, _k: 'extra', items: [] }; d.options.push(g) }
+              const blank = g.items.find(i => !String(i.n || '').trim());
+              if (blank) { blank.n = n; blank.p = pr } else if (g.items.length < 30) g.items.push({ n, p: pr });
               drawOpts();
             });
             A.$$('[data-gn]', og).forEach(x => x.oninput = () => { d.options[+x.dataset.gn].name = x.value });
@@ -402,12 +409,13 @@
             A.$$('[data-gd]', og).forEach(x => x.onclick = () => { d.options.splice(+x.dataset.gd, 1); drawOpts() });
             A.$$('[data-id]', og).forEach(x => x.onclick = () => { const [a, b] = x.dataset.id.split(':').map(Number); d.options[a].items.splice(b, 1); if (!d.options[a].items.length) d.options[a].items.push({ n: '', p: '' }); drawOpts() });
             A.$$('[data-ia]', og).forEach(x => x.onclick = () => { const g = d.options[+x.dataset.ia]; if (g.items.length >= 30) return; g.items.push({ n: '', p: '' }); drawOpts(); const ins = A.$$('[data-in^="' + x.dataset.ia + ':"]', og); ins[ins.length - 1].focus() });
-            A.$$('[data-ag]', el).forEach(x => x.onclick = () => {
+            A.$$('[data-ag]', og).forEach(x => x.onclick = () => {
               if (d.options.length >= 8) return A.toast('أكثر شي 8 مجموعات', true);
               const k = KINDS[x.dataset.ag];
               const g = { t: k.t, name: k.name, _k: x.dataset.ag, items: k.ph.map(() => ({ n: '', p: '' })) };
               if (k.t === 'size') d.options.unshift(g); else d.options.push(g);
               drawOpts();
+              const ins = A.$$('[data-in^="' + d.options.indexOf(g) + ':"]', og); if (ins[0]) ins[0].focus();
             });
           };
           drawOpts();
@@ -435,6 +443,7 @@
               if (g.t === 'size' && items.some(i => !(i.p > 0))) return A.toast('اكتب سعر كل حجم', true);
               opts.push({ t: g.t, name: String(g.name).trim(), items });
             }
+            opts.sort((a, b) => (a.t === 'extra') - (b.t === 'extra')); // الزبون يشوفها بنفس الترتيب: اللي يختار وحدة أول، بعدين الإضافات
             const sizes = (opts.find(g => g.t === 'size') || { items: [] }).items;
             const price = sizes.length ? Math.min(...sizes.map(i => i.p)) : Math.round(Number(A.$('#pr', el).value));
             if (!(price > 0)) return A.toast('اكتب السعر', true);
